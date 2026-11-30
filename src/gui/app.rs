@@ -685,6 +685,10 @@ impl App {
                 ui.set_min_height(150.0);
                 egui::ScrollArea::vertical()
                     .max_height(220.0)
+                    .scroll_source(egui::scroll_area::ScrollSource {
+                        drag: false,
+                        ..Default::default()
+                    })
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         for (tone, text) in &self.deps_view {
@@ -993,6 +997,10 @@ impl eframe::App for App {
             .inner_margin(Margin::same(24));
         egui::CentralPanel::default().frame(frame).show(ctx, |ui| {
             egui::ScrollArea::vertical()
+                .scroll_source(egui::scroll_area::ScrollSource {
+                    drag: false,
+                    ..Default::default()
+                })
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 16.0;
