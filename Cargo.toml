@@ -1,0 +1,35 @@
+[package]
+name = "pkg_convert"
+version = "2.0.0-alpha.1"
+edition = "2021"
+rust-version = "1.89"
+authors = ["SattNEK"]
+license = "GPL-3.0-only WITH Commons-Clause"
+description = "Converts .deb/.rpm packages into installable Arch Linux packages (Rust port, egui GUI + CLI)"
+repository = "https://github.com/hyalcin70/pkg_convert"
+readme = "README.md"
+keywords = ["linux", "arch", "pacman", "deb", "rpm"]
+categories = ["development-tools"]
+
+[lib]
+name = "pkg_convert"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pkg_convert"
+path = "src/main.rs"
+
+[dependencies]
+eframe = "0.32"
+egui = "0.32"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dark-light = "1"
+rfd = "0.17"
+egui_extras = { version = "0.32", features = ["all_loaders"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[profile.release]
+opt-level = 2
+lto = true
+strip = true

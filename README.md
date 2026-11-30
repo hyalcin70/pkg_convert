@@ -1,0 +1,36 @@
+# pkg_convert (Rust)
+
+Converts `.deb` and `.rpm` packages into installable **Arch Linux** packages
+(`.pkg.tar.zst`). Rust port of the Qt/C++ version, with an `egui` GUI and a CLI.
+Arch-based distributions only.
+
+> **Alpha.** No warranty. License: GPL-3.0 with the Commons Clause, see `LICENSE`.
+
+## Differences from the Qt version
+
+- **No fake root, no root for the check.** The finished package is checked without
+  installing anything: archive (`bsdtar`, `pacman -Qip`), dependencies
+  (`pacman -U --print`, a dry run against the sync databases) and libraries
+  (every `DT_NEEDED` of a shipped program must be shipped, provided by a
+  dependency, or part of the base system).
+- **No `makepkg`, no `fakeroot`.** The package is written directly with `bsdtar`
+  (`.PKGINFO`, `.MTREE`, owner `0:0`, sorted file list). Two runs give the same bytes;
+  `SOURCE_DATE_EPOCH` is honoured.
+- **No shell.** Every external program is started with an argument list, so file
+  names with quotes or spaces cannot break anything. `.deb` containers are read in Rust,
+  `DT_NEEDED` is read from the ELF file directly.
+- Install and uninstall go through `pkexec` (Polkit dialog). The program never sees a password.
+- `conffiles` of a `.deb` become `backup=` entries.
+
+## Usage
+
+    pkg_convert                         # GUI
+    pkg_convert [-o DIR] [--with-sources] [--no-verify] FILE...
+
+Needs: `libarchive` (`bsdtar`), `pacman`, `pkgfile` (database: `sudo pkgfile -u`),
+`polkit`; for `.rpm`: `rpm-tools` and `cpio`.
+
+## Build
+
+    cargo build --release
+    cargo test
