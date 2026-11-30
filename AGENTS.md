@@ -82,7 +82,8 @@ The same rule as in `git2pkg` applies here without exception.
    running original by screenshot before saying that the look matches; never claim
    it from reading the code.
 7. **Protected assets.** Never modify, regenerate, rename or swap
-   `assets/created_by_sattnek.png`, `assets/pkg_convert.svg`,
+   `assets/created_by_sattnek.png`, `assets/made_for_linux.png`, `assets/logo_header.svg`,
+   `assets/pkg_convert.svg`,
    `assets/NotoSans-Regular.ttf` and `assets/NotoSansMono-Regular.ttf` unless the
    maintainer orders that exact change.
 8. **Parser tests use recorded output of the real tool** (`bsdtar -tvf`,

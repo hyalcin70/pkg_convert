@@ -16,6 +16,9 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 /// Hoechstbreite des Logos (Original: 360 px).
 const LOGO_MAX_WIDTH: f32 = 360.0;
 
+/// Hoechstbreite des "Made for Linux"-Abzeichens.
+const BADGE_MAX_WIDTH: f32 = 200.0;
+
 /// Farben aus dem Stylesheet der Qt-Fassung (`applyTheme`).
 #[derive(Clone, Copy)]
 struct Palette {
@@ -178,6 +181,7 @@ pub struct App {
     selected_installed: Option<String>,
     missing: Vec<(&'static str, &'static str, &'static str)>,
     primary: super::primary::Primary,
+    show_info: bool,
 }
 
 fn theme_is_dark(settings: &Settings) -> bool {
@@ -224,6 +228,7 @@ impl App {
             selected_installed: None,
             missing,
             primary: super::primary::Primary::default(),
+            show_info: false,
         }
     }
 
@@ -589,6 +594,10 @@ fn sub(pal: &Palette, text: impl Into<String>) -> RichText {
 impl App {
     fn ui_header(&mut self, ui: &mut egui::Ui, pal: &Palette) {
         ui.horizontal(|ui| {
+            ui.add(
+                egui::Image::new(egui::include_image!("../../assets/logo_header.svg"))
+                    .fit_to_exact_size(Vec2::splat(60.0)),
+            );
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 ui.label(
@@ -606,6 +615,9 @@ impl App {
                 } else {
                     self.tr("themeDark")
                 };
+                if ghost_button(ui, pal, &self.tr("info"), true, 70.0) {
+                    self.show_info = true;
+                }
                 if ghost_button(ui, pal, &label, true, 110.0) {
                     self.dark = !self.dark;
                     self.settings.theme = if self.dark { "dark" } else { "light" }.into();
@@ -628,6 +640,59 @@ impl App {
                 ui.label(sub(pal, self.tr("langLabel")));
             });
         });
+    }
+
+    /// Schmales Band: Eingabeformate -> Arch-Paket, gezeichnet mit dem Painter.
+    fn ui_flow_banner(&self, ui: &mut egui::Ui, pal: &Palette) {
+        let width = ui.available_width();
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 44.0), egui::Sense::hover());
+        let painter = ui.painter_at(rect);
+        let round = CornerRadius::same(12);
+        painter.rect_filled(rect, round, pal.heading.gamma_multiply(0.12));
+        painter.rect_stroke(
+            rect,
+            round,
+            Stroke::new(1.0_f32, pal.heading.gamma_multiply(0.35)),
+            egui::StrokeKind::Inside,
+        );
+        let pill = |text: &str, center: egui::Pos2, fill: Color32, color: Color32| {
+            let font = egui::FontId::proportional(14.0);
+            let galley = painter.layout_no_wrap(text.to_string(), font, color);
+            let size = galley.size() + Vec2::new(26.0, 10.0);
+            let pill_rect = egui::Rect::from_center_size(center, size);
+            painter.rect_filled(pill_rect, CornerRadius::same(255), fill);
+            painter.galley(pill_rect.center() - galley.size() / 2.0, galley, color);
+            pill_rect
+        };
+        let mid = rect.center();
+        let step = (width / 6.0).clamp(70.0, 140.0);
+        let white = Color32::WHITE;
+        let deb = pill(
+            ".deb",
+            mid + Vec2::new(-step * 1.5, 0.0),
+            hex(0xd70a53),
+            white,
+        );
+        let rpm = pill(
+            ".rpm",
+            mid + Vec2::new(-step * 0.55, 0.0),
+            hex(0xee0000),
+            white,
+        );
+        let arch = pill(
+            "Arch Linux",
+            mid + Vec2::new(step * 1.35, 0.0),
+            hex(0x1793d1),
+            white,
+        );
+        // Pfeil von den Formaten zum Ziel.
+        let from = egui::pos2(rpm.right() + 14.0, mid.y);
+        let to = egui::pos2(arch.left() - 14.0, mid.y);
+        let stroke = Stroke::new(3.0_f32, hex(0xff8c00));
+        painter.line_segment([from, to], stroke);
+        painter.line_segment([to, to + Vec2::new(-9.0, -7.0)], stroke);
+        painter.line_segment([to, to + Vec2::new(-9.0, 7.0)], stroke);
+        let _ = deb;
     }
 
     fn ui_file_card(&mut self, ui: &mut egui::Ui, pal: &Palette, ctx: &egui::Context) {
@@ -839,6 +904,57 @@ impl App {
         clicked
     }
 
+    /// Info-Fenster: Signatur, Version, Lizenz.
+    fn ui_info(&mut self, ctx: &egui::Context, pal: &Palette) {
+        if !self.show_info {
+            return;
+        }
+        let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let mut close = escape;
+        egui::Window::new(self.tr("infoTitle"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .max_width(420.0)
+            .show(ctx, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.add(
+                        egui::Image::new(egui::include_image!("../../assets/logo_header.svg"))
+                            .fit_to_exact_size(Vec2::splat(72.0)),
+                    );
+                    ui.label(
+                        RichText::new(self.tr("title"))
+                            .size(20.0)
+                            .strong()
+                            .color(pal.text),
+                    );
+                    let version = fmt(&self.tr("infoVersion"), &[env!("CARGO_PKG_VERSION")]);
+                    ui.label(sub(pal, version));
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(self.tr("infoDesc")).color(pal.text));
+                    ui.add_space(6.0);
+                    ui.label(sub(
+                        pal,
+                        fmt(&self.tr("infoLicense"), &[env!("CARGO_PKG_LICENSE")]),
+                    ));
+                    ui.add_space(10.0);
+                    ui.add(
+                        egui::Image::new(egui::include_image!(
+                            "../../assets/created_by_sattnek.png"
+                        ))
+                        .max_width(LOGO_MAX_WIDTH),
+                    );
+                    ui.add_space(10.0);
+                    if primary_button(ui, pal, &self.tr("close"), true, 120.0) {
+                        close = true;
+                    }
+                });
+            });
+        if close {
+            self.show_info = false;
+        }
+    }
+
     fn abort_build(&mut self) {
         self.dialog = None;
         let text = self.tr("msgBuildAborted");
@@ -1037,7 +1153,7 @@ impl eframe::App for App {
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 16.0;
                     self.ui_header(ui, &pal);
-                    ui.add_space(4.0);
+                    self.ui_flow_banner(ui, &pal);
                     self.ui_file_card(ui, &pal, ctx);
                     self.ui_deps(ui, &pal);
                     self.ui_build_card(ui, &pal);
@@ -1053,14 +1169,15 @@ impl eframe::App for App {
                     ui.vertical_centered(|ui| {
                         ui.add(
                             egui::Image::new(egui::include_image!(
-                                "../../assets/created_by_sattnek.png"
+                                "../../assets/made_for_linux.png"
                             ))
-                            .max_width(LOGO_MAX_WIDTH),
+                            .max_width(BADGE_MAX_WIDTH),
                         );
                     });
                 });
         });
         self.ui_dialogs(ctx, &pal);
+        self.ui_info(ctx, &pal);
     }
 }
 
