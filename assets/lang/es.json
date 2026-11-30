@@ -37,7 +37,7 @@
  "hintInstallBody": "Algunos programas necesitan datos/localizacion adicionales (por ejemplo, un paquete *-data o *-common) que no estan en el paquete seleccionado.\n\nSi el programa se queja de archivos faltantes al iniciar, comprueba si falta tal paquete adicional y conviertelo tambien.",
  "hintInstallTitle": "Consejo de instalacion",
  "info": "Info",
- "infoDesc": "Convierte .deb y .rpm en paquetes instalables de Arch Linux, de forma determinista y sin fake root.",
+ "infoDesc": "Convierte .deb y .rpm en paquetes instalables de Arch Linux.",
  "infoLicense": "Licencia: %1",
  "infoTitle": "Acerca de Paket Converter",
  "infoVersion": "Versión %1",

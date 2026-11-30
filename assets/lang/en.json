@@ -37,7 +37,7 @@
  "hintInstallBody": "Some programs need additional separately provided data/localization (e.g. a *-data or *-common package) not included in the selected package.\n\nIf the program complains about missing files at startup, check whether such an additional package is needed and convert it as well.",
  "hintInstallTitle": "Installation hint",
  "info": "Info",
- "infoDesc": "Converts .deb and .rpm into installable Arch Linux packages – deterministic and without a fake root.",
+ "infoDesc": "Converts .deb and .rpm into installable Arch Linux packages.",
  "infoLicense": "License: %1",
  "infoTitle": "About Paket Converter",
  "infoVersion": "Version %1",

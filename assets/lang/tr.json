@@ -37,7 +37,7 @@
  "hintInstallBody": "Bazı programlar ek olarak ayrı veriler/yerelleştirme gerektirir (örneğin bir *-data veya *-common paketi) ki bunlar seçili pakette yok.\n\nEğer program başlatılırken eksik dosyalarla ilgili sorun çıkarsa, böyle bir ek paketin eksik olup olmadığını kontrol edin ve onu da dönüştürün.",
  "hintInstallTitle": "Kurulum ipucu",
  "info": "Bilgi",
- "infoDesc": ".deb ve .rpm paketlerini kurulabilir Arch Linux paketlerine dönüştürür – deterministik ve fake root olmadan.",
+ "infoDesc": ".deb ve .rpm paketlerini kurulabilir Arch Linux paketlerine dönüştürür.",
  "infoLicense": "Lisans: %1",
  "infoTitle": "Paket Converter hakkında",
  "infoVersion": "Sürüm %1",
