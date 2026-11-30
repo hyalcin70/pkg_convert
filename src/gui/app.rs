@@ -486,12 +486,12 @@ impl App {
             ui.radio_value(&mut self.output, Output::WithSources, with_src);
         });
         ui.horizontal(|ui| {
-            ui.label(self.tr("targetDir"));
+            ui.label(self.tr("outDirLabel"));
             let text = self
                 .out_dir
                 .as_ref()
                 .map(|p| p.display().to_string())
-                .unwrap_or_default();
+                .unwrap_or_else(|| self.tr("noOutDir"));
             ui.label(RichText::new(text).monospace());
             if ui.button(self.tr("browse")).clicked() {
                 self.pick_out(ctx);
@@ -700,7 +700,7 @@ impl eframe::App for App {
             ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {
                 ui.add(
                     egui::Image::new(egui::include_image!("../../assets/created_by_sattnek.png"))
-                        .max_height(18.0),
+                        .max_height(34.0),
                 );
             });
         });
