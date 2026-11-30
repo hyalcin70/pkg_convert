@@ -1,6 +1,7 @@
-//! egui-Oberflaeche. Jede langsame Arbeit (Datei lesen, Umwandeln,
-//! Installieren) laeuft in einem Thread und meldet sich ueber einen Kanal;
-//! der UI-Thread blockiert nie.
+//! egui-Oberflaeche im Aufbau und in den Farben der Qt-Fassung: Karten mit
+//! runden Ecken, blaue Hauptknoepfe, "ghost"-Knoepfe mit Rand, Abschnittstitel
+//! in Indigo. Jede langsame Arbeit (Datei lesen, Umwandeln, Installieren) laeuft
+//! in einem Thread und meldet sich ueber einen Kanal; der UI-Thread blockiert nie.
 
 use crate::core::convert::{self, Converted, Output, Preview, Request};
 use crate::core::deps::{SystemRepo, Tables};
@@ -8,25 +9,154 @@ use crate::core::i18n::{fmt, t, Lang};
 use crate::core::settings::Settings;
 use crate::core::system;
 use crate::core::verify::Status;
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, Color32, CornerRadius, Margin, RichText, Stroke, Vec2};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
+
+/// Hoechstbreite des Logos (Original: 360 px).
+const LOGO_MAX_WIDTH: f32 = 360.0;
+
+/// Farben aus dem Stylesheet der Qt-Fassung (`applyTheme`).
+#[derive(Clone, Copy)]
+struct Palette {
+    bg: Color32,
+    card: Color32,
+    card_border: Color32,
+    input: Color32,
+    input_border: Color32,
+    text: Color32,
+    sub: Color32,
+    heading: Color32,
+    primary: Color32,
+    primary_text: Color32,
+    primary_hover: Color32,
+    disabled: Color32,
+    disabled_text: Color32,
+    ghost_border: Color32,
+    ghost_hover: Color32,
+    ok: Color32,
+    bad: Color32,
+    warn: Color32,
+    selected: Color32,
+}
+
+fn hex(value: u32) -> Color32 {
+    Color32::from_rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
+}
+
+impl Palette {
+    fn new(dark: bool) -> Palette {
+        if dark {
+            Palette {
+                bg: hex(0x1e1e2e),
+                card: hex(0x313244),
+                card_border: hex(0x313244),
+                input: hex(0x181825),
+                input_border: hex(0x45475a),
+                text: hex(0xcdd6f4),
+                sub: hex(0xa6adc8),
+                heading: hex(0xb4befe),
+                primary: hex(0x89b4fa),
+                primary_text: hex(0x11111b),
+                primary_hover: hex(0x74a0f0),
+                disabled: hex(0x45475a),
+                disabled_text: hex(0x6c7086),
+                ghost_border: hex(0x585b70),
+                ghost_hover: hex(0x45475a),
+                ok: hex(0xa6e3a1),
+                bad: hex(0xf38ba8),
+                warn: hex(0xf9e2af),
+                selected: hex(0x45475a),
+            }
+        } else {
+            Palette {
+                bg: hex(0xf5f6fa),
+                card: hex(0xffffff),
+                card_border: hex(0xe2e4ec),
+                input: hex(0xffffff),
+                input_border: hex(0xc8ccd8),
+                text: hex(0x2e2e3a),
+                sub: hex(0x5a5a6e),
+                heading: hex(0x5b5bd6),
+                primary: hex(0x3b82f6),
+                primary_text: hex(0xffffff),
+                primary_hover: hex(0x2563eb),
+                disabled: hex(0xc8ccd8),
+                disabled_text: hex(0x8a8a9a),
+                ghost_border: hex(0xa8adbd),
+                ghost_hover: hex(0xeceef4),
+                ok: hex(0x2e9e4f),
+                bad: hex(0xd83a5a),
+                warn: hex(0xb7791f),
+                selected: hex(0xdfe3ee),
+            }
+        }
+    }
+
+    fn apply(&self, ctx: &egui::Context, dark: bool) {
+        let mut visuals = if dark {
+            egui::Visuals::dark()
+        } else {
+            egui::Visuals::light()
+        };
+        visuals.panel_fill = self.bg;
+        visuals.window_fill = self.card;
+        visuals.window_stroke = Stroke::new(1.0_f32, self.card_border);
+        visuals.extreme_bg_color = self.input;
+        visuals.override_text_color = Some(self.text);
+        visuals.selection.bg_fill = self.selected;
+        visuals.selection.stroke = Stroke::new(1.0_f32, self.heading);
+        let round = CornerRadius::same(8);
+        for widget in [
+            &mut visuals.widgets.noninteractive,
+            &mut visuals.widgets.inactive,
+            &mut visuals.widgets.hovered,
+            &mut visuals.widgets.active,
+            &mut visuals.widgets.open,
+        ] {
+            widget.corner_radius = round;
+        }
+        visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, self.input_border);
+        visuals.widgets.inactive.weak_bg_fill = self.input;
+        visuals.widgets.hovered.weak_bg_fill = self.ghost_hover;
+        visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, self.ghost_border);
+        visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, self.card_border);
+        ctx.set_visuals(visuals);
+        ctx.style_mut(|style| {
+            style.spacing.item_spacing = Vec2::new(8.0, 8.0);
+            style.spacing.button_padding = Vec2::new(18.0, 10.0);
+            style.spacing.interact_size.y = 20.0;
+        });
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tone {
+    Plain,
+    Ok,
+    Bad,
+    Warn,
+}
 
 enum Msg {
     Picked(Option<PathBuf>),
     PickedOut(Option<PathBuf>),
     Preview(PathBuf, Result<Preview, String>),
-    Step(String),
     Converted(Box<Result<Converted, String>>),
     Installed(String, system::Outcome),
     Uninstalled(String, system::Outcome),
     ToolsInstalled(system::Outcome),
 }
 
+/// Rueckfragen des Originals (`QMessageBox`), in der Reihenfolge ihres Auftretens.
 #[derive(Clone, PartialEq, Eq)]
-enum Confirm {
-    Install,
-    Uninstall(String),
+enum Dialog {
+    Missing,
+    BuildWarn,
+    BuildKind,
+    InstallHint,
+    InstallAsk,
+    UninstallAsk(String),
 }
 
 pub struct App {
@@ -36,17 +166,17 @@ pub struct App {
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
     file: Option<PathBuf>,
+    file_text: String,
     preview: Option<Result<Preview, String>>,
     out_dir: Option<PathBuf>,
-    output: Output,
+    awaiting_dir: bool,
     busy: Option<String>,
-    steps: Vec<String>,
+    deps_view: Vec<(Tone, String)>,
+    status: Option<(Tone, String)>,
     result: Option<Converted>,
-    notice: Vec<(bool, String)>,
-    confirm: Option<Confirm>,
+    dialog: Option<Dialog>,
     selected_installed: Option<String>,
     missing: Vec<(&'static str, &'static str, &'static str)>,
-    show_missing: bool,
 }
 
 fn theme_is_dark(settings: &Settings) -> bool {
@@ -57,6 +187,13 @@ fn theme_is_dark(settings: &Settings) -> bool {
     }
 }
 
+fn start_dir(settings: &Settings) -> Option<PathBuf> {
+    settings.last_out_dir.clone().or_else(|| {
+        let downloads = crate::core::util::home_dir().join("Downloads");
+        downloads.is_dir().then_some(downloads)
+    })
+}
+
 impl App {
     pub fn new() -> Self {
         let settings = Settings::load();
@@ -65,21 +202,25 @@ impl App {
         let missing = convert::missing_tools();
         App {
             dark: theme_is_dark(&settings),
-            out_dir: settings.last_out_dir.clone(),
+            out_dir: None,
             settings,
             lang,
             tx,
             rx,
             file: None,
+            file_text: String::new(),
             preview: None,
-            output: Output::PackageOnly,
+            awaiting_dir: false,
             busy: None,
-            steps: Vec::new(),
+            deps_view: Vec::new(),
+            status: None,
             result: None,
-            notice: Vec::new(),
-            confirm: None,
+            dialog: if missing.is_empty() {
+                None
+            } else {
+                Some(Dialog::Missing)
+            },
             selected_installed: None,
-            show_missing: !missing.is_empty(),
             missing,
         }
     }
@@ -88,21 +229,19 @@ impl App {
         t(self.lang, key)
     }
 
-    fn say(&mut self, ok: bool, text: String) {
-        self.notice.push((ok, text));
+    fn set_status(&mut self, tone: Tone, text: String) {
+        self.status = Some((tone, text));
     }
 
     fn set_file(&mut self, path: PathBuf, ctx: &egui::Context) {
+        self.file_text = path.display().to_string();
         self.file = Some(path.clone());
         self.preview = None;
         self.result = None;
-        self.notice.clear();
-        self.steps.clear();
+        self.deps_view.clear();
+        self.status = None;
         if let Some(parent) = path.parent() {
             self.settings.last_src_dir = Some(parent.to_path_buf());
-            if self.out_dir.is_none() {
-                self.out_dir = Some(parent.to_path_buf());
-            }
         }
         let tx = self.tx.clone();
         let ctx = ctx.clone();
@@ -117,9 +256,11 @@ impl App {
         let tx = self.tx.clone();
         let ctx = ctx.clone();
         let start = self.settings.last_src_dir.clone();
-        let filter = self.tr("pkgsFilter");
+        let (title, filter) = (self.tr("choosePkg"), self.tr("pkgsFilter"));
         std::thread::spawn(move || {
-            let mut dialog = rfd::FileDialog::new().add_filter(filter, &["deb", "rpm"]);
+            let mut dialog = rfd::FileDialog::new()
+                .set_title(title)
+                .add_filter(filter, &["deb", "rpm"]);
             if let Some(dir) = start {
                 dialog = dialog.set_directory(dir);
             }
@@ -131,9 +272,14 @@ impl App {
     fn pick_out(&self, ctx: &egui::Context) {
         let tx = self.tx.clone();
         let ctx = ctx.clone();
-        let start = self.out_dir.clone();
+        let start = start_dir(&self.settings);
+        let name = match &self.preview {
+            Some(Ok(p)) => p.name.clone(),
+            _ => String::new(),
+        };
+        let title = format!("{}{name}", self.tr("targetDir"));
         std::thread::spawn(move || {
-            let mut dialog = rfd::FileDialog::new();
+            let mut dialog = rfd::FileDialog::new().set_title(title);
             if let Some(dir) = start {
                 dialog = dialog.set_directory(dir);
             }
@@ -142,16 +288,16 @@ impl App {
         });
     }
 
-    fn start_build(&mut self, ctx: &egui::Context) {
+    fn start_build(&mut self, output: Output, ctx: &egui::Context) {
         let (Some(file), Some(out)) = (self.file.clone(), self.out_dir.clone()) else {
             return;
         };
         self.busy = Some(self.tr("working"));
         self.result = None;
-        self.notice.clear();
-        self.steps.clear();
+        self.deps_view.clear();
+        self.status = None;
         let (tx, ctx) = (self.tx.clone(), ctx.clone());
-        let (output, verify) = (self.output, self.settings.auto_verify);
+        let verify = self.settings.auto_verify;
         std::thread::spawn(move || {
             let tables = Tables::builtin();
             let repo = SystemRepo::default();
@@ -161,10 +307,7 @@ impl App {
                 output,
                 verify,
             };
-            let result = convert::convert(&request, &tables, &repo, &mut |step| {
-                let _ = tx.send(Msg::Step(step.to_string()));
-                ctx.request_repaint();
-            });
+            let result = convert::convert(&request, &tables, &repo, &mut |_| {});
             let _ = tx.send(Msg::Converted(Box::new(result)));
             ctx.request_repaint();
         });
@@ -188,29 +331,42 @@ impl App {
         match msg {
             Msg::Picked(Some(path)) => self.set_file(path, ctx),
             Msg::Picked(None) => {}
-            Msg::PickedOut(Some(dir)) => {
-                self.settings.last_out_dir = Some(dir.clone());
-                self.out_dir = Some(dir);
-                self.settings.save();
+            Msg::PickedOut(choice) => {
+                if !self.awaiting_dir {
+                    return;
+                }
+                self.awaiting_dir = false;
+                match choice {
+                    Some(dir) => {
+                        self.settings.last_out_dir = Some(dir.clone());
+                        self.settings.save();
+                        self.out_dir = Some(dir);
+                        self.dialog = Some(Dialog::BuildKind);
+                    }
+                    None => {
+                        let text = self.tr("errNoTarget");
+                        self.set_status(Tone::Bad, text);
+                    }
+                }
             }
-            Msg::PickedOut(None) => {}
             Msg::Preview(path, result) => {
                 // Eine spaetere Auswahl ueberholt eine langsame Vorschau.
                 if self.file.as_deref() == Some(path.as_path()) {
                     self.preview = Some(result);
                 }
             }
-            Msg::Step(step) => self.steps.push(step),
             Msg::Converted(result) => {
                 self.busy = None;
                 match *result {
                     Ok(done) => {
                         self.report(&done);
+                        let text = format!("{}{}", self.tr("msgPkgBuilt"), done.package.display());
+                        self.set_status(Tone::Ok, text);
                         self.result = Some(done);
                     }
                     Err(error) => {
                         let text = format!("{} {error}", self.tr("msgBuildFail"));
-                        self.say(false, text);
+                        self.set_status(Tone::Bad, text);
                     }
                 }
             }
@@ -221,7 +377,7 @@ impl App {
                         self.settings.remember_installed(&name);
                         self.settings.save();
                         let text = format!("{}{name}", self.tr("msgInstalled"));
-                        self.say(true, text);
+                        self.set_status(Tone::Ok, text);
                     }
                     Err(error) => self.system_error("msgInstallFail", "msgInstAborted", &error),
                 }
@@ -234,7 +390,7 @@ impl App {
                         self.selected_installed = None;
                         self.settings.save();
                         let text = format!("{}{name}", self.tr("msgUninstallDone"));
-                        self.say(true, text);
+                        self.set_status(Tone::Ok, text);
                     }
                     Err(error) => self.system_error("msgUninstallFail", "msgRmAborted", &error),
                 }
@@ -242,10 +398,7 @@ impl App {
             Msg::ToolsInstalled(outcome) => {
                 self.busy = None;
                 match outcome {
-                    Ok(_) => {
-                        self.missing = convert::missing_tools();
-                        self.show_missing = !self.missing.is_empty();
-                    }
+                    Ok(_) => self.missing = convert::missing_tools(),
                     Err(error) => self.system_error("msgInstallFail", "msgInstAborted", &error),
                 }
             }
@@ -254,13 +407,13 @@ impl App {
 
     fn system_error(&mut self, failed: &str, aborted: &str, error: &str) {
         if error == "pkexec" {
-            let text = self.tr("noPkexec");
             let command = self
                 .result
                 .as_ref()
                 .map(|r| r.package.display().to_string())
                 .unwrap_or_default();
-            self.say(false, format!("{text}{command}"));
+            let text = format!("{}{command}", self.tr("noPkexec"));
+            self.set_status(Tone::Bad, text);
             return;
         }
         // pkexec meldet "abgebrochen" mit leerer Ausgabe oder Exit 126/127.
@@ -274,36 +427,24 @@ impl App {
         } else {
             format!("{}\n{}", self.tr(key), error.lines().last().unwrap_or(""))
         };
-        self.say(false, text);
+        self.set_status(Tone::Bad, text);
     }
 
-    /// Fasst das Ergebnis einer Umwandlung in Meldungen zusammen.
+    /// Fuellt die Abhaengigkeitsanzeige aus dem Ergebnis einer Umwandlung.
     fn report(&mut self, done: &Converted) {
-        let mut lines: Vec<(bool, String)> = Vec::new();
-        lines.push((
-            true,
-            format!("{}{}", self.tr("msgPkgBuilt"), done.package.display()),
-        ));
-        if self.output == Output::WithSources {
-            lines.push((
-                true,
-                format!(
-                    "{}{}",
-                    self.tr("pkgbuildLabel"),
-                    done.dir.join("PKGBUILD").display()
-                ),
-            ));
-        }
+        let mut lines: Vec<(Tone, String)> = Vec::new();
         if !done.depends.is_empty() {
             let labels: Vec<String> = done.depends.iter().map(|d| d.label()).collect();
             lines.push((
-                true,
+                Tone::Plain,
                 format!("{}: {}", self.tr("mapped"), labels.join(", ")),
             ));
+        } else {
+            lines.push((Tone::Plain, self.tr("noRepoDeps")));
         }
         if !done.unresolved_libs.is_empty() {
             lines.push((
-                false,
+                Tone::Bad,
                 format!(
                     "{}{}\n{}",
                     self.tr("notSatisfiable"),
@@ -314,7 +455,7 @@ impl App {
         }
         if !done.extra_packages.is_empty() {
             lines.push((
-                false,
+                Tone::Warn,
                 format!(
                     "{}{}\n{}",
                     self.tr("extraDeps"),
@@ -325,22 +466,22 @@ impl App {
         }
         if !done.moved_games.is_empty() {
             lines.push((
-                true,
+                Tone::Plain,
                 format!("{}{}", self.tr("movedGames"), done.moved_games.join(", ")),
             ));
         }
         if done.no_program {
-            lines.push((false, self.tr("noProgram")));
+            lines.push((Tone::Warn, self.tr("noProgram")));
         }
         if let Some(report) = &done.report {
             let warn = report.checks.iter().any(|c| c.status == Status::Warn);
             if !report.passed() {
-                lines.push((false, self.tr("verifyFail")));
+                lines.push((Tone::Bad, self.tr("verifyFail")));
             } else if warn {
-                lines.push((false, self.tr("verifyWarn")));
+                lines.push((Tone::Warn, self.tr("verifyWarn")));
             } else {
                 let n = report.checks.len().to_string();
-                lines.push((true, fmt(&self.tr("verifyOk"), &[&n])));
+                lines.push((Tone::Ok, fmt(&self.tr("verifyOk"), &[&n])));
             }
             for check in &report.checks {
                 let name = match check.name {
@@ -348,33 +489,113 @@ impl App {
                     "dependencies" => self.tr("checkDependencies"),
                     _ => self.tr("checkElf"),
                 };
-                let ok = matches!(check.status, Status::Ok | Status::Skipped);
-                lines.push((ok, format!("   {name}: {}", check.detail)));
+                let tone = match check.status {
+                    Status::Fail => Tone::Bad,
+                    Status::Warn => Tone::Warn,
+                    _ => Tone::Plain,
+                };
+                lines.push((tone, format!("   {name}: {}", check.detail)));
             }
         }
-        self.notice.extend(lines);
+        self.deps_view = lines;
     }
+}
 
-    fn ui_header(&mut self, ui: &mut egui::Ui) {
+fn tone_color(pal: &Palette, tone: Tone) -> Color32 {
+    match tone {
+        Tone::Plain => pal.text,
+        Tone::Ok => pal.ok,
+        Tone::Bad => pal.bad,
+        Tone::Warn => pal.warn,
+    }
+}
+
+fn primary_button(ui: &mut egui::Ui, pal: &Palette, text: &str, enabled: bool, width: f32) -> bool {
+    let (fill, color) = if enabled {
+        (pal.primary, pal.primary_text)
+    } else {
+        (pal.disabled, pal.disabled_text)
+    };
+    let button = egui::Button::new(RichText::new(text).size(14.0).strong().color(color))
+        .fill(fill)
+        .stroke(Stroke::NONE)
+        .corner_radius(CornerRadius::same(8))
+        .min_size(Vec2::new(width, 40.0));
+    let response = ui.add_enabled(enabled, button);
+    if enabled && response.hovered() {
+        ui.painter().rect_filled(
+            response.rect,
+            CornerRadius::same(8),
+            pal.primary_hover.gamma_multiply(0.35),
+        );
+    }
+    response.clicked()
+}
+
+fn ghost_button(ui: &mut egui::Ui, pal: &Palette, text: &str, enabled: bool, width: f32) -> bool {
+    let button = egui::Button::new(RichText::new(text).size(14.0).strong().color(pal.text))
+        .fill(Color32::TRANSPARENT)
+        .stroke(Stroke::new(1.0_f32, pal.ghost_border))
+        .corner_radius(CornerRadius::same(8))
+        .min_size(Vec2::new(width, 40.0));
+    ui.add_enabled(enabled, button).clicked()
+}
+
+fn card<R>(
+    ui: &mut egui::Ui,
+    pal: &Palette,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<R> {
+    egui::Frame::new()
+        .fill(pal.card)
+        .stroke(Stroke::new(1.0_f32, pal.card_border))
+        .corner_radius(CornerRadius::same(12))
+        .inner_margin(Margin::same(16))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui)
+        })
+}
+
+fn heading(pal: &Palette, text: impl Into<String>) -> RichText {
+    RichText::new(text.into())
+        .size(13.0)
+        .strong()
+        .color(pal.heading)
+}
+
+fn sub(pal: &Palette, text: impl Into<String>) -> RichText {
+    RichText::new(text.into()).size(12.0).color(pal.sub)
+}
+
+impl App {
+    fn ui_header(&mut self, ui: &mut egui::Ui, pal: &Palette) {
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.heading(self.tr("title"));
-                ui.label(RichText::new(self.tr("subtitle")).weak());
+                ui.spacing_mut().item_spacing.y = 4.0;
+                ui.label(
+                    RichText::new(self.tr("title"))
+                        .size(22.0)
+                        .strong()
+                        .color(pal.text),
+                );
+                ui.label(sub(pal, self.tr("subtitle")));
             });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Taste zeigt das Ziel-Theme.
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                // Taste zeigt das Ziel-Theme (Original: 110 px, ghost).
                 let label = if self.dark {
                     self.tr("themeLight")
                 } else {
                     self.tr("themeDark")
                 };
-                if ui.button(label).clicked() {
+                if ghost_button(ui, pal, &label, true, 110.0) {
                     self.dark = !self.dark;
                     self.settings.theme = if self.dark { "dark" } else { "light" }.into();
                     self.settings.save();
                 }
                 let mut chosen = self.lang;
                 egui::ComboBox::from_id_salt("lang")
+                    .width(90.0)
                     .selected_text(chosen.code().to_uppercase())
                     .show_ui(ui, |ui| {
                         for lang in Lang::ALL {
@@ -386,267 +607,348 @@ impl App {
                     self.settings.lang = chosen.code().to_string();
                     self.settings.save();
                 }
-                ui.label(self.tr("langLabel"));
+                ui.label(sub(pal, self.tr("langLabel")));
             });
         });
     }
 
-    fn ui_missing(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        if !self.show_missing || self.missing.is_empty() {
-            return;
-        }
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.label(RichText::new(self.tr("missingToolsTitle")).strong());
-            ui.label(self.tr("missingToolsHint").replace("\\n", "\n"));
-            let mut packages: Vec<String> = Vec::new();
-            for (command, package, why) in &self.missing {
-                ui.label(format!("• {command} ({package}) – {why}"));
-                if !packages.iter().any(|p| p == package) {
-                    packages.push(package.to_string());
+    fn ui_file_card(&mut self, ui: &mut egui::Ui, pal: &Palette, ctx: &egui::Context) {
+        let hovering = ctx.input(|i| !i.raw.hovered_files.is_empty());
+        card(ui, pal, |ui| {
+            let total = ui.available_width();
+            let browse_w = ((total - 8.0) / 4.0).max(110.0);
+            let mut submitted: Option<PathBuf> = None;
+            ui.horizontal(|ui| {
+                let hint = self.tr("dropHint");
+                let field = egui::TextEdit::singleline(&mut self.file_text)
+                    .hint_text(hint)
+                    .desired_width(total - browse_w - 8.0)
+                    .margin(Margin::symmetric(8, 12))
+                    .font(egui::TextStyle::Monospace);
+                let response = ui.add(field);
+                if hovering {
+                    ui.painter().rect_stroke(
+                        response.rect,
+                        CornerRadius::same(8),
+                        Stroke::new(2.0_f32, pal.heading),
+                        egui::StrokeKind::Outside,
+                    );
+                }
+                // Ein eingetippter oder eingefuegter Pfad gilt mit Enter.
+                if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    submitted = Some(PathBuf::from(self.file_text.trim()));
+                }
+                if ghost_button(ui, pal, &self.tr("browse"), true, browse_w) {
+                    self.pick_file(ctx);
+                }
+            });
+            if let Some(path) = submitted {
+                if path.is_file() && has_package_extension(&path) {
+                    self.set_file(path, ctx);
+                } else {
+                    let text = self.tr("errNoDebRpm");
+                    self.set_status(Tone::Bad, text);
                 }
             }
+            let meta = match &self.preview {
+                Some(Ok(p)) => format!(
+                    "Name: {}   Version: {}   Arch: {}   Format: {}",
+                    p.name,
+                    p.version,
+                    p.arch,
+                    p.format.label()
+                ),
+                Some(Err(error)) => format!("{}{error}", self.tr("previewFail")),
+                None => self.tr("noFile"),
+            };
+            let failed = matches!(self.preview, Some(Err(_)));
+            ui.label(if failed {
+                RichText::new(meta).size(13.0).strong().color(pal.bad)
+            } else {
+                heading(pal, meta)
+            });
+            if let Some(path) = &self.file {
+                ui.label(sub(pal, path.display().to_string()));
+            }
+        });
+    }
+
+    fn ui_deps(&mut self, ui: &mut egui::Ui, pal: &Palette) {
+        ui.label(heading(pal, self.tr("deps")));
+        egui::Frame::new()
+            .fill(pal.input)
+            .stroke(Stroke::new(1.0_f32, pal.input_border))
+            .corner_radius(CornerRadius::same(8))
+            .inner_margin(Margin::same(8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.set_min_height(150.0);
+                egui::ScrollArea::vertical()
+                    .max_height(220.0)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        for (tone, text) in &self.deps_view {
+                            ui.label(
+                                RichText::new(text)
+                                    .monospace()
+                                    .size(13.0)
+                                    .color(tone_color(pal, *tone)),
+                            );
+                        }
+                    });
+            });
+    }
+
+    fn ui_build_card(&mut self, ui: &mut egui::Ui, pal: &Palette) {
+        card(ui, pal, |ui| {
+            if let Some(label) = self.busy.clone() {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(sub(pal, label));
+                });
+            }
+            let total = ui.available_width();
+            let build_w = (total - 8.0) * 2.0 / 3.0;
+            let install_w = (total - 8.0) / 3.0;
+            let idle = self.busy.is_none();
+            let ready = matches!(self.preview, Some(Ok(_)));
             ui.horizontal(|ui| {
-                ui.add_enabled_ui(self.busy.is_none(), |ui| {
-                    if ui.button(self.tr("installMissing")).clicked() {
+                if primary_button(ui, pal, &self.tr("build"), ready && idle, build_w) {
+                    self.dialog = Some(Dialog::BuildWarn);
+                }
+                let can_install = idle && self.result.is_some();
+                if primary_button(ui, pal, &self.tr("install"), can_install, install_w) {
+                    self.dialog = Some(Dialog::InstallHint);
+                }
+            });
+            egui::Frame::new()
+                .stroke(Stroke::new(1.0_f32, pal.input_border))
+                .corner_radius(CornerRadius::same(8))
+                .inner_margin(Margin::same(6))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    let mut verify = self.settings.auto_verify;
+                    if ui.checkbox(&mut verify, self.tr("autoVerify")).changed() {
+                        self.settings.auto_verify = verify;
+                        self.settings.save();
+                    }
+                });
+        });
+    }
+
+    fn ui_installed_card(&mut self, ui: &mut egui::Ui, pal: &Palette) {
+        card(ui, pal, |ui| {
+            ui.label(heading(pal, self.tr("installed")));
+            egui::Frame::new()
+                .fill(pal.input)
+                .stroke(Stroke::new(1.0_f32, pal.input_border))
+                .corner_radius(CornerRadius::same(8))
+                .inner_margin(Margin::same(4))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.set_min_height(90.0);
+                    egui::ScrollArea::vertical()
+                        .id_salt("installed")
+                        .max_height(140.0)
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            for name in self.settings.installed.clone() {
+                                let selected =
+                                    self.selected_installed.as_deref() == Some(name.as_str());
+                                if ui.selectable_label(selected, &name).clicked() {
+                                    self.selected_installed =
+                                        if selected { None } else { Some(name) };
+                                }
+                            }
+                        });
+                });
+            let width = ui.available_width();
+            if ghost_button(ui, pal, &self.tr("uninstall"), self.busy.is_none(), width) {
+                match self.selected_installed.clone() {
+                    Some(name) => self.dialog = Some(Dialog::UninstallAsk(name)),
+                    None => {
+                        let text = self.tr("msgChooseFirst");
+                        self.set_status(Tone::Bad, text);
+                    }
+                }
+            }
+        });
+    }
+
+    /// Zeigt ein Meldungsfenster und liefert den Index des gedrueckten Knopfes.
+    fn dialog_window(
+        ctx: &egui::Context,
+        pal: &Palette,
+        title: String,
+        body: String,
+        buttons: &[String],
+    ) -> Option<usize> {
+        let mut clicked = None;
+        egui::Window::new(title)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .max_width(460.0)
+            .show(ctx, |ui| {
+                ui.label(RichText::new(body.replace("\\n", "\n")).color(pal.text));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    for (index, text) in buttons.iter().enumerate() {
+                        let click = if index == 0 {
+                            primary_button(ui, pal, text, true, 110.0)
+                        } else {
+                            ghost_button(ui, pal, text, true, 110.0)
+                        };
+                        if click {
+                            clicked = Some(index);
+                        }
+                    }
+                });
+            });
+        clicked
+    }
+
+    fn abort_build(&mut self) {
+        self.dialog = None;
+        let text = self.tr("msgBuildAborted");
+        self.set_status(Tone::Bad, text);
+    }
+
+    fn ui_dialogs(&mut self, ctx: &egui::Context, pal: &Palette) {
+        let Some(dialog) = self.dialog.clone() else {
+            return;
+        };
+        let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let (ok, cancel) = ("OK".to_string(), self.tr("cancel"));
+        match dialog {
+            Dialog::Missing => {
+                let list: Vec<String> = self
+                    .missing
+                    .iter()
+                    .map(|(command, package, why)| format!("• {command} ({package}) – {why}"))
+                    .collect();
+                let body = format!("{}\n\n{}", self.tr("missingToolsHint"), list.join("\n"));
+                let buttons = [self.tr("installMissing"), self.tr("skip")];
+                match Self::dialog_window(ctx, pal, self.tr("missingToolsTitle"), body, &buttons) {
+                    Some(0) => {
+                        let mut packages: Vec<String> = Vec::new();
+                        for (_, package, _) in &self.missing {
+                            if !packages.iter().any(|p| p == package) {
+                                packages.push(package.to_string());
+                            }
+                        }
+                        self.dialog = None;
                         let label = self.tr("installing");
                         self.run_system(label, ctx, move || {
                             Msg::ToolsInstalled(system::install_repo_packages(&packages))
                         });
                     }
-                });
-                if ui.button(self.tr("skip")).clicked() {
-                    self.show_missing = false;
-                }
-            });
-        });
-        ui.add_space(6.0);
-    }
-
-    fn ui_file(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        let hovering = ctx.input(|i| !i.raw.hovered_files.is_empty());
-        let stroke = if hovering {
-            ui.visuals().selection.stroke
-        } else {
-            ui.visuals().widgets.noninteractive.bg_stroke
-        };
-        egui::Frame::group(ui.style())
-            .stroke(stroke)
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(self.tr("dropHint"));
-                ui.horizontal(|ui| {
-                    if ui.button(self.tr("browse")).clicked() {
-                        self.pick_file(ctx);
-                    }
-                    match &self.file {
-                        Some(path) => {
-                            ui.label(format!(
-                                "{}{}",
-                                self.tr("fileLabel"),
-                                path.file_name().unwrap_or_default().to_string_lossy()
-                            ));
-                        }
-                        None => {
-                            ui.label(RichText::new(self.tr("noFile")).weak());
-                        }
-                    }
-                });
-                match &self.preview {
-                    Some(Ok(p)) => {
-                        ui.label(format!(
-                            "{}{}    {}{}    {}{}    {}{}",
-                            self.tr("formatLabel"),
-                            p.format.label(),
-                            self.tr("chosen"),
-                            p.name,
-                            self.tr("versionLabel"),
-                            p.version,
-                            self.tr("archLabel"),
-                            p.arch
-                        ));
-                    }
-                    Some(Err(error)) => {
-                        ui.colored_label(
-                            Color32::LIGHT_RED,
-                            format!("{}{error}", self.tr("previewFail")),
-                        );
-                    }
+                    Some(_) => self.dialog = None,
+                    None if escape => self.dialog = None,
                     None => {}
                 }
-            });
-    }
-
-    fn ui_build(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        let ready = matches!(self.preview, Some(Ok(_))) && self.out_dir.is_some();
-        ui.add_space(4.0);
-        ui.label(RichText::new(self.tr("buildAsk")).strong());
-        let (only, with_src) = (self.tr("buildOnly"), self.tr("buildSrc"));
-        ui.horizontal(|ui| {
-            ui.radio_value(&mut self.output, Output::PackageOnly, only);
-            ui.radio_value(&mut self.output, Output::WithSources, with_src);
-        });
-        ui.horizontal(|ui| {
-            ui.label(self.tr("outDirLabel"));
-            let text = self
-                .out_dir
-                .as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|| self.tr("noOutDir"));
-            ui.label(RichText::new(text).monospace());
-            if ui.button(self.tr("browse")).clicked() {
-                self.pick_out(ctx);
             }
-        });
-        let mut verify = self.settings.auto_verify;
-        if ui.checkbox(&mut verify, self.tr("autoVerify")).changed() {
-            self.settings.auto_verify = verify;
-            self.settings.save();
-        }
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let idle = self.busy.is_none();
-            if ui
-                .add_enabled(ready && idle, egui::Button::new(self.tr("build")))
-                .clicked()
-            {
-                self.start_build(ctx);
-            }
-            let can_install = idle && self.result.is_some();
-            if ui
-                .add_enabled(can_install, egui::Button::new(self.tr("install")))
-                .clicked()
-            {
-                self.confirm = Some(Confirm::Install);
-            }
-            if let Some(done) = &self.result {
-                if ui.button(self.tr("openFolder")).clicked() {
-                    system::open_folder(&done.dir);
+            Dialog::BuildWarn => {
+                let body = format!("{}\n\n{}", self.tr("warnIntro"), self.tr("warnContinue"));
+                match Self::dialog_window(ctx, pal, self.tr("warnIntroTitle"), body, &[ok, cancel])
+                {
+                    Some(0) => {
+                        self.dialog = None;
+                        self.awaiting_dir = true;
+                        self.pick_out(ctx);
+                    }
+                    Some(_) => self.abort_build(),
+                    None if escape => self.abort_build(),
+                    None => {}
                 }
             }
-            if let Some(label) = &self.busy {
-                ui.spinner();
-                ui.label(label);
-            }
-        });
-    }
-
-    fn ui_installed(&mut self, ui: &mut egui::Ui) {
-        if self.settings.installed.is_empty() {
-            return;
-        }
-        ui.add_space(6.0);
-        ui.label(RichText::new(self.tr("installed")).strong());
-        ui.horizontal_wrapped(|ui| {
-            for name in self.settings.installed.clone() {
-                let selected = self.selected_installed.as_deref() == Some(name.as_str());
-                if ui.selectable_label(selected, &name).clicked() {
-                    self.selected_installed = if selected { None } else { Some(name) };
-                }
-            }
-        });
-        let idle = self.busy.is_none();
-        if ui
-            .add_enabled(
-                idle && self.selected_installed.is_some(),
-                egui::Button::new(self.tr("uninstall")),
-            )
-            .clicked()
-        {
-            if let Some(name) = self.selected_installed.clone() {
-                self.confirm = Some(Confirm::Uninstall(name));
-            }
-        }
-    }
-
-    fn ui_notices(&self, ui: &mut egui::Ui) {
-        if self.notice.is_empty() && self.steps.is_empty() {
-            return;
-        }
-        ui.add_space(6.0);
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, true])
-            .max_height(ui.available_height() - 28.0)
-            .show(ui, |ui| {
-                for (ok, text) in &self.notice {
-                    let color = if *ok {
-                        ui.visuals().text_color()
+            Dialog::BuildKind => {
+                let name = match &self.preview {
+                    Some(Ok(p)) => p.name.clone(),
+                    _ => String::new(),
+                };
+                let title = format!("{}{name}", self.tr("buildTitle"));
+                let buttons = [self.tr("buildOnly"), self.tr("buildSrc")];
+                if let Some(choice) =
+                    Self::dialog_window(ctx, pal, title, self.tr("buildAsk"), &buttons)
+                {
+                    self.dialog = None;
+                    let output = if choice == 0 {
+                        Output::PackageOnly
                     } else {
-                        Color32::from_rgb(230, 170, 60)
+                        Output::WithSources
                     };
-                    ui.label(RichText::new(text).color(color));
+                    self.start_build(output, ctx);
                 }
-            });
-    }
-
-    fn ui_confirm(&mut self, ctx: &egui::Context) {
-        let Some(confirm) = self.confirm.clone() else {
-            return;
-        };
-        let (title, body, name) = match &confirm {
-            Confirm::Install => {
-                let name = self
+            }
+            Dialog::InstallHint => {
+                let shown = Self::dialog_window(
+                    ctx,
+                    pal,
+                    self.tr("hintInstallTitle"),
+                    self.tr("hintInstallBody"),
+                    &[ok],
+                );
+                if shown.is_some() || escape {
+                    self.dialog = Some(Dialog::InstallAsk);
+                }
+            }
+            Dialog::InstallAsk => {
+                let (name, file) = self
                     .result
                     .as_ref()
-                    .map(|r| r.spec.name.clone())
+                    .map(|r| (r.spec.name.clone(), r.package.display().to_string()))
                     .unwrap_or_default();
-                (
-                    self.tr("confirmInstallTitle"),
+                let body = format!(
+                    "{}{name}\n({file})\n\n{}",
                     self.tr("confirmInstallBody"),
-                    name,
-                )
-            }
-            Confirm::Uninstall(name) => (
-                self.tr("confirmUninstallTitle"),
-                self.tr("confirmUninstallBody"),
-                name.clone(),
-            ),
-        };
-        let mut decision: Option<bool> = None;
-        egui::Window::new(title)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                ui.label(format!("{}{name}", body.replace("\\n", "\n")));
-                ui.add_space(6.0);
-                ui.label(RichText::new(self.tr("rootHint")).weak());
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
-                        decision = Some(true);
+                    self.tr("rootHint")
+                );
+                let buttons = [self.tr("yes"), self.tr("no")];
+                match Self::dialog_window(ctx, pal, self.tr("confirmInstallTitle"), body, &buttons)
+                {
+                    Some(0) => {
+                        self.dialog = None;
+                        if let Some(done) = &self.result {
+                            let (package, name) = (done.package.clone(), done.spec.name.clone());
+                            let label = self.tr("installing");
+                            self.run_system(label, ctx, move || {
+                                let outcome = system::install(&package);
+                                Msg::Installed(name, outcome)
+                            });
+                        }
                     }
-                    if ui.button(self.tr("cancel")).clicked() {
-                        decision = Some(false);
-                    }
-                });
-            });
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            decision = Some(false);
-        }
-        let Some(go) = decision else {
-            return;
-        };
-        self.confirm = None;
-        if !go {
-            return;
-        }
-        match confirm {
-            Confirm::Install => {
-                if let Some(done) = &self.result {
-                    let (package, name) = (done.package.clone(), done.spec.name.clone());
-                    let label = self.tr("installing");
-                    self.run_system(label, ctx, move || {
-                        let outcome = system::install(&package);
-                        Msg::Installed(name, outcome)
-                    });
+                    Some(_) => self.dialog = None,
+                    None if escape => self.dialog = None,
+                    None => {}
                 }
             }
-            Confirm::Uninstall(name) => {
-                let label = self.tr("uninstalling");
-                self.run_system(label, ctx, move || {
-                    let outcome = system::uninstall(&name);
-                    Msg::Uninstalled(name, outcome)
-                });
+            Dialog::UninstallAsk(name) => {
+                let body = format!(
+                    "{}{name}\n\n{}",
+                    self.tr("confirmUninstallBody"),
+                    self.tr("rootHint")
+                );
+                let buttons = [self.tr("yes"), self.tr("no")];
+                match Self::dialog_window(
+                    ctx,
+                    pal,
+                    self.tr("confirmUninstallTitle"),
+                    body,
+                    &buttons,
+                ) {
+                    Some(0) => {
+                        self.dialog = None;
+                        let label = self.tr("uninstalling");
+                        self.run_system(label, ctx, move || {
+                            let outcome = system::uninstall(&name);
+                            Msg::Uninstalled(name, outcome)
+                        });
+                    }
+                    Some(_) => self.dialog = None,
+                    None if escape => self.dialog = None,
+                    None => {}
+                }
             }
         }
     }
@@ -676,35 +978,49 @@ pub fn has_package_extension(path: &Path) -> bool {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        ctx.set_visuals(if self.dark {
-            egui::Visuals::dark()
-        } else {
-            egui::Visuals::light()
-        });
+        let pal = Palette::new(self.dark);
+        pal.apply(ctx, self.dark);
         while let Ok(msg) = self.rx.try_recv() {
             self.handle(msg, ctx);
         }
-        if self.busy.is_none() {
+        if self.busy.is_none() && self.dialog.is_none() {
             if let Some(path) = dropped_path(ctx) {
                 self.set_file(path, ctx);
             }
         }
-        egui::CentralPanel::default().show(ctx, |ui| {
-            self.ui_header(ui);
-            ui.separator();
-            self.ui_missing(ui, ctx);
-            self.ui_file(ui, ctx);
-            self.ui_build(ui, ctx);
-            self.ui_installed(ui);
-            self.ui_notices(ui);
-            ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {
-                ui.add(
-                    egui::Image::new(egui::include_image!("../../assets/created_by_sattnek.png"))
-                        .max_height(34.0),
-                );
-            });
+        let frame = egui::Frame::new()
+            .fill(pal.bg)
+            .inner_margin(Margin::same(24));
+        egui::CentralPanel::default().frame(frame).show(ctx, |ui| {
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 16.0;
+                    self.ui_header(ui, &pal);
+                    ui.add_space(4.0);
+                    self.ui_file_card(ui, &pal, ctx);
+                    self.ui_deps(ui, &pal);
+                    self.ui_build_card(ui, &pal);
+                    self.ui_installed_card(ui, &pal);
+                    if let Some((tone, text)) = &self.status {
+                        ui.label(
+                            RichText::new(text)
+                                .size(12.0)
+                                .color(tone_color(&pal, *tone)),
+                        );
+                    }
+                    // Wie im Original: mittig, hoechstens 360 px breit.
+                    ui.vertical_centered(|ui| {
+                        ui.add(
+                            egui::Image::new(egui::include_image!(
+                                "../../assets/created_by_sattnek.png"
+                            ))
+                            .max_width(LOGO_MAX_WIDTH),
+                        );
+                    });
+                });
         });
-        self.ui_confirm(ctx);
+        self.ui_dialogs(ctx, &pal);
     }
 }
 
@@ -718,5 +1034,16 @@ mod tests {
         assert!(has_package_extension(Path::new("/x/a.RPM")));
         assert!(!has_package_extension(Path::new("/x/a.zip")));
         assert!(!has_package_extension(Path::new("/x/deb")));
+    }
+
+    #[test]
+    fn farben_stimmen_mit_dem_original_ueberein() {
+        let light = Palette::new(false);
+        assert_eq!(light.bg, Color32::from_rgb(0xf5, 0xf6, 0xfa));
+        assert_eq!(light.primary, Color32::from_rgb(0x3b, 0x82, 0xf6));
+        assert_eq!(light.heading, Color32::from_rgb(0x5b, 0x5b, 0xd6));
+        let dark = Palette::new(true);
+        assert_eq!(dark.bg, Color32::from_rgb(0x1e, 0x1e, 0x2e));
+        assert_eq!(dark.primary, Color32::from_rgb(0x89, 0xb4, 0xfa));
     }
 }

@@ -59,16 +59,15 @@
  "msgUninstallDone": "✅ uninstalled: ",
  "msgUninstallFail": "❌ Uninstall failed.",
  "msgUninstallPartial": "⚠️ partially uninstalled: ",
+ "no": "No",
  "noFile": "No file selected.",
  "noMapped": "none mapped",
- "noOutDir": "(none chosen yet)",
  "noPkexec": "❌ “pkexec” is missing (package polkit). Install by hand: sudo pacman -U ",
  "noProgram": "ℹ️ The package contains no program (data or libraries only).",
  "noRepoDeps": "(No repo dependencies to install – was the package built with the CURRENT program version?)",
  "notSatisfiable": "⚠ Dependencies NOT satisfiable from Arch repos: ",
  "notSatisfiableNote": "   Please check manually.",
  "openFolder": "Open folder",
- "outDirLabel": "Output folder:",
  "pkgbuildLabel": "PKGBUILD: ",
  "pkgfileNeedSync": "The pkgfile database is missing – run “sudo pkgfile -u” first.",
  "pkgsFilter": "Packages (*.deb *.rpm)",
@@ -93,5 +92,6 @@
  "warnIntro": "Automatic conversion may fail – for example if dependencies are incomplete, scripts are missing, or system differences are not recognized.",
  "warnIntroTitle": "Conversion notice",
  "warnNoBinary": "❌ No executable package found.",
- "working": "Processing…"
+ "working": "Processing…",
+ "yes": "Yes"
 }

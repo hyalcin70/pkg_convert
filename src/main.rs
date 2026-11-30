@@ -16,7 +16,7 @@ fn window_icon() -> Option<eframe::egui::IconData> {
 
 fn run_gui() -> eframe::Result {
     let mut viewport = eframe::egui::ViewportBuilder::default()
-        .with_inner_size([760.0, 640.0])
+        .with_inner_size([783.0, 990.0])
         .with_min_inner_size([560.0, 480.0])
         .with_app_id("pkg_convert");
     if let Some(icon) = window_icon() {

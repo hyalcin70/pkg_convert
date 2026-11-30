@@ -59,16 +59,15 @@
  "msgUninstallDone": "✅ desinstalado: ",
  "msgUninstallFail": "❌ Error al desinstalar.",
  "msgUninstallPartial": "⚠️ desinstalacion parcial: ",
+ "no": "No",
  "noFile": "Ningun archivo seleccionado.",
  "noMapped": "ninguna mapeada",
- "noOutDir": "(ninguna elegida)",
  "noPkexec": "❌ Falta «pkexec» (paquete polkit). Instale a mano: sudo pacman -U ",
  "noProgram": "ℹ️ El paquete no contiene ningún programa (solo datos o bibliotecas).",
  "noRepoDeps": "(Ninguna dependencia de repositorio que instalar – fue el paquete construido con la VERSION ACTUAL del programa?)",
  "notSatisfiable": "⚠ Dependencias NO SATISFACTORIAS desde los repos de Arch: ",
  "notSatisfiableNote": "   Por favor revisa manualmente.",
  "openFolder": "Abrir carpeta",
- "outDirLabel": "Carpeta de destino:",
  "pkgbuildLabel": "PKGBUILD: ",
  "pkgfileNeedSync": "Falta la base de datos de pkgfile: ejecute antes «sudo pkgfile -u».",
  "pkgsFilter": "Paquetes (*.deb *.rpm)",
@@ -93,5 +92,6 @@
  "warnIntro": "La conversion automatica puede fallar – por ejemplo si las dependencias estan incompletas, faltan scripts, o no se reconocen diferencias del sistema.",
  "warnIntroTitle": "Aviso de conversion",
  "warnNoBinary": "❌ No se encontro paquete ejecutable.",
- "working": "Procesando…"
+ "working": "Procesando…",
+ "yes": "Sí"
 }

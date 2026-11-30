@@ -59,16 +59,15 @@
  "msgUninstallDone": "✅ kaldırıldı: ",
  "msgUninstallFail": "❌ Kaldırma başarısız.",
  "msgUninstallPartial": "⚠️ kısmen kaldırıldı: ",
+ "no": "Hayır",
  "noFile": "Henüz dosya seçilmedi.",
  "noMapped": "hiç eşleşmemiş",
- "noOutDir": "(henüz seçilmedi)",
  "noPkexec": "❌ “pkexec” eksik (polkit paketi). Elle kurun: sudo pacman -U ",
  "noProgram": "ℹ️ Paket program içermiyor (yalnızca veri veya kütüphane).",
  "noRepoDeps": "(Kurulacak repo bağımlılığı yok – paket programın GÜNCEL sürümüyle oluşturulmuş mu?)",
  "notSatisfiable": "⚠ Bağımlılıklar Arch repolarından KARŞILANAMIYOR: ",
  "notSatisfiableNote": "   Lütfen elle kontrol edin.",
  "openFolder": "Klasörü aç",
- "outDirLabel": "Hedef klasör:",
  "pkgbuildLabel": "PKGBUILD: ",
  "pkgfileNeedSync": "pkgfile veritabanı eksik – önce “sudo pkgfile -u” çalıştırın.",
  "pkgsFilter": "Paketler (*.deb *.rpm)",
@@ -93,5 +92,6 @@
  "warnIntro": "Otomatik dönüşüm başarısız olabilir: örneğin bağımlılıklar eksikse, betikler yoksa veya sistem farklılıkları tanınmıyorsa.",
  "warnIntroTitle": "Dönüştürme uyarısı",
  "warnNoBinary": "❌ Çalıştırılabilir paket bulunamadı.",
- "working": "İşleniyor…"
+ "working": "İşleniyor…",
+ "yes": "Evet"
 }

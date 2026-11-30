@@ -59,16 +59,15 @@
  "msgUninstallDone": "✅ deinstalliert: ",
  "msgUninstallFail": "❌ Deinstallation fehlgeschlagen.",
  "msgUninstallPartial": "⚠️ teilweise deinstalliert: ",
+ "no": "Nein",
  "noFile": "Noch keine Datei ausgewählt.",
  "noMapped": "keine gemappt",
- "noOutDir": "(noch keiner gewählt)",
  "noPkexec": "❌ „pkexec“ fehlt (Paket polkit). Manuell installieren: sudo pacman -U ",
  "noProgram": "ℹ️ Das Paket enthält kein Programm (nur Daten oder Bibliotheken).",
  "noRepoDeps": "(Keine Repo-Abhängigkeiten zu installieren – wurde das Paket mit der AKTUELLEN Programmversion gebaut?)",
  "notSatisfiable": "⚠ Abhängigkeiten NICHT aus Arch-Repos auflösbar: ",
  "notSatisfiableNote": "   Bitte manuell prüfen.",
  "openFolder": "Ordner öffnen",
- "outDirLabel": "Zielordner:",
  "pkgbuildLabel": "PKGBUILD: ",
  "pkgfileNeedSync": "Die pkgfile-Datenbank fehlt – bitte zuerst „sudo pkgfile -u“ ausführen.",
  "pkgsFilter": "Pakete (*.deb *.rpm)",
@@ -93,5 +92,6 @@
  "warnIntro": "Der automatische Umbau kann fehlschlagen – z.B. bei unvollständigen Abhängigkeiten, fehlenden Skripten oder nicht erkannten Systemunterschieden.",
  "warnIntroTitle": "Hinweis zum Umbau",
  "warnNoBinary": "❌ Kein ausführbares Paket gefunden.",
- "working": "Verarbeite…"
+ "working": "Verarbeite…",
+ "yes": "Ja"
 }

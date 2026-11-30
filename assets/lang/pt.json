@@ -59,16 +59,15 @@
  "msgUninstallDone": "✅ desinstalado: ",
  "msgUninstallFail": "❌ Desinstalacao falhou.",
  "msgUninstallPartial": "⚠️ desinstalado parcialmente: ",
+ "no": "Não",
  "noFile": "Nenhum arquivo selecionado.",
  "noMapped": "nenhuma mapeada",
- "noOutDir": "(nenhuma escolhida)",
  "noPkexec": "❌ Falta o “pkexec” (pacote polkit). Instale manualmente: sudo pacman -U ",
  "noProgram": "ℹ️ O pacote não contém nenhum programa (apenas dados ou bibliotecas).",
  "noRepoDeps": "(Nenhuma dependencia de repositorio para instalar – o pacote foi construido com a VERSAO ATUAL do programa?)",
  "notSatisfiable": "⚠ Dependencias NAO SATISFEITAS pelos repositorios Arch: ",
  "notSatisfiableNote": "   Por favor verifique manualmente.",
  "openFolder": "Abrir pasta",
- "outDirLabel": "Pasta de destino:",
  "pkgbuildLabel": "PKGBUILD: ",
  "pkgfileNeedSync": "Falta a base de dados do pkgfile – execute primeiro “sudo pkgfile -u”.",
  "pkgsFilter": "Pacotes (*.deb *.rpm)",
@@ -93,5 +92,6 @@
  "warnIntro": "A conversao automatica pode falhar: por exemplo se dependencias estiverem incompletas, faltarem scripts ou diferencas do sistema nao forem reconhecidas.",
  "warnIntroTitle": "Aviso de conversao",
  "warnNoBinary": "❌ Nenhum executavel encontrado.",
- "working": "Processando…"
+ "working": "Processando…",
+ "yes": "Sim"
 }
