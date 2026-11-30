@@ -616,7 +616,7 @@ impl App {
                     self.tr("themeDark")
                 };
                 if ghost_button(ui, pal, &self.tr("info"), true, 70.0) {
-                    self.show_info = true;
+                    self.show_info = !self.show_info;
                 }
                 if ghost_button(ui, pal, &label, true, 110.0) {
                     self.dark = !self.dark;
