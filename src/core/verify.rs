@@ -24,11 +24,31 @@ pub enum Status {
     Skipped,
 }
 
+/// Ein uebersetzbarer Teil einer Pruefmeldung: Schluessel in `assets/lang/*.json`
+/// plus Werte fuer `%1`, `%2`, ... Der englische `detail` bleibt fuer CLI und Logs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Note {
+    pub key: &'static str,
+    pub args: Vec<String>,
+}
+
+impl Note {
+    fn new(key: &'static str, args: &[&str]) -> Note {
+        Note {
+            key,
+            args: args.iter().map(|a| a.to_string()).collect(),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Check {
     pub name: &'static str,
     pub status: Status,
     pub detail: String,
+    /// Uebersetzbare Fassung von `detail`; leer, wenn die Meldung nur
+    /// Werkzeugausgabe ist.
+    pub notes: Vec<Note>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -63,6 +83,7 @@ pub fn check_archive(pkg: &Path) -> (Check, Vec<String>) {
                 name: "archive",
                 status: Status::Fail,
                 detail: format!("bsdtar: {}", listing.stderr.trim()),
+                notes: vec![Note::new("vToolError", &["bsdtar", listing.stderr.trim()])],
             },
             Vec::new(),
         );
@@ -70,19 +91,26 @@ pub fn check_archive(pkg: &Path) -> (Check, Vec<String>) {
     let files = archive_files(&listing.stdout);
     let payload = files.iter().filter(|f| !f.starts_with('.')).count();
     let mut problems = Vec::new();
+    let mut notes = Vec::new();
     for required in [".PKGINFO", ".MTREE"] {
         if !files.iter().any(|f| f == required) {
             problems.push(format!("{required} is missing"));
+            notes.push(Note::new("vFileMissing", &[required]));
         }
     }
     if payload == 0 {
         problems.push("the package contains no files".to_string());
+        notes.push(Note::new("vNoFiles", &[]));
     }
     if have_tool("pacman") {
         let info = run("pacman", &["-Qip", &file]);
         // Auch eine Warnung zaehlt: sie weist auf ein unlesbares Feld hin.
         if !info.ok || info.stderr.to_lowercase().contains("warning") {
             problems.push(format!("pacman -Qip: {}", info.stderr.trim()));
+            notes.push(Note::new(
+                "vToolError",
+                &["pacman -Qip", info.stderr.trim()],
+            ));
         }
     }
     if problems.is_empty() {
@@ -91,6 +119,7 @@ pub fn check_archive(pkg: &Path) -> (Check, Vec<String>) {
                 name: "archive",
                 status: Status::Ok,
                 detail: format!("{payload} files"),
+                notes: vec![Note::new("vArchiveOk", &[&payload.to_string()])],
             },
             files,
         )
@@ -100,6 +129,7 @@ pub fn check_archive(pkg: &Path) -> (Check, Vec<String>) {
                 name: "archive",
                 status: Status::Fail,
                 detail: problems.join("; "),
+                notes,
             },
             files,
         )
@@ -123,6 +153,7 @@ pub fn check_dependencies(pkg: &Path, own_name: &str) -> (Check, Vec<String>) {
                 name: "dependencies",
                 status: Status::Skipped,
                 detail: "pacman not found".to_string(),
+                notes: vec![Note::new("vNoPacman", &[])],
             },
             Vec::new(),
         );
@@ -153,6 +184,11 @@ pub fn check_dependencies(pkg: &Path, own_name: &str) -> (Check, Vec<String>) {
                 } else {
                     format!("would also install: {}", names.join(", "))
                 },
+                notes: vec![if names.is_empty() {
+                    Note::new("vAllSatisfied", &[])
+                } else {
+                    Note::new("vWouldInstall", &[&names.join(", ")])
+                }],
             },
             names,
         );
@@ -172,6 +208,7 @@ pub fn check_dependencies(pkg: &Path, own_name: &str) -> (Check, Vec<String>) {
             name: "dependencies",
             status: Status::Fail,
             detail,
+            notes: Vec::new(),
         },
         Vec::new(),
     )
@@ -226,6 +263,7 @@ pub fn check_elf(staging: &Path, depends: &[String], repo: &dyn Repo) -> Check {
             name: "elf",
             status: Status::Ok,
             detail: "no programs to check".to_string(),
+            notes: vec![Note::new("vElfNone", &[])],
         };
     }
     if missing.is_empty() {
@@ -233,6 +271,7 @@ pub fn check_elf(staging: &Path, depends: &[String], repo: &dyn Repo) -> Check {
             name: "elf",
             status: Status::Ok,
             detail: format!("{checked} programs, all libraries accounted for"),
+            notes: vec![Note::new("vElfOk", &[&checked.to_string()])],
         }
     } else {
         Check {
@@ -240,8 +279,12 @@ pub fn check_elf(staging: &Path, depends: &[String], repo: &dyn Repo) -> Check {
             status: Status::Warn,
             detail: format!(
                 "not provided by the package or its dependencies: {}",
-                missing.into_iter().collect::<Vec<_>>().join(", ")
+                missing.iter().cloned().collect::<Vec<_>>().join(", ")
             ),
+            notes: vec![Note::new(
+                "vElfMissing",
+                &[&missing.iter().cloned().collect::<Vec<_>>().join(", ")],
+            )],
         }
     }
 }

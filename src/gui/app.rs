@@ -430,6 +430,22 @@ impl App {
         self.set_status(Tone::Bad, text);
     }
 
+    /// Pruefmeldung in der Sprache der Oberflaeche; ohne Schluessel die Rohausgabe.
+    fn check_text(&self, check: &crate::core::verify::Check) -> String {
+        if check.notes.is_empty() {
+            return check.detail.clone();
+        }
+        let parts: Vec<String> = check
+            .notes
+            .iter()
+            .map(|note| {
+                let args: Vec<&str> = note.args.iter().map(String::as_str).collect();
+                fmt(&self.tr(note.key), &args)
+            })
+            .collect();
+        parts.join("; ")
+    }
+
     /// Fuellt die Abhaengigkeitsanzeige aus dem Ergebnis einer Umwandlung.
     fn report(&mut self, done: &Converted) {
         let mut lines: Vec<(Tone, String)> = Vec::new();
@@ -494,7 +510,7 @@ impl App {
                     Status::Warn => Tone::Warn,
                     _ => Tone::Plain,
                 };
-                lines.push((tone, format!("   {name}: {}", check.detail)));
+                lines.push((tone, format!("   {name}: {}", self.check_text(check))));
             }
         }
         self.deps_view = lines;
