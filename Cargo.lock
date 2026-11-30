@@ -2601,6 +2601,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 name = "pkg_convert"
 version = "2.0.0-alpha.1"
 dependencies = [
+ "arboard",
  "dark-light",
  "eframe",
  "egui",

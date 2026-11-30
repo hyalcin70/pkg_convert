@@ -177,6 +177,7 @@ pub struct App {
     dialog: Option<Dialog>,
     selected_installed: Option<String>,
     missing: Vec<(&'static str, &'static str, &'static str)>,
+    primary: super::primary::Primary,
 }
 
 fn theme_is_dark(settings: &Settings) -> bool {
@@ -222,6 +223,7 @@ impl App {
             },
             selected_installed: None,
             missing,
+            primary: super::primary::Primary::default(),
         }
     }
 
@@ -642,6 +644,15 @@ impl App {
                     .margin(Margin::symmetric(8, 12))
                     .font(egui::TextStyle::Monospace);
                 let response = ui.add(field);
+                // Mittelklick fuegt die Maus-Markierung (PRIMARY) ein, wie unter Linux ueblich.
+                if response.hovered()
+                    && ui.input(|i| i.pointer.button_clicked(egui::PointerButton::Middle))
+                {
+                    if let Some(text) = super::primary::get_primary() {
+                        self.file_text.push_str(text.trim());
+                        response.request_focus();
+                    }
+                }
                 if hovering {
                     ui.painter().rect_stroke(
                         response.rect,
@@ -997,6 +1008,11 @@ pub fn has_package_extension(path: &Path) -> bool {
 }
 
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        self.primary.install(ctx);
+        self.primary.on_raw_input(ctx, raw_input);
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let pal = Palette::new(self.dark);
         pal.apply(ctx, self.dark);

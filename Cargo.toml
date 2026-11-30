@@ -20,6 +20,7 @@ name = "pkg_convert"
 path = "src/main.rs"
 
 [dependencies]
+arboard = { version = "3.7", default-features = false }
 eframe = "0.32"
 egui = "0.32"
 serde = { version = "1", features = ["derive"] }

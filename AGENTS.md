@@ -111,7 +111,9 @@ The same rule as in `git2pkg` applies here without exception.
   package), `build` (`.PKGINFO`/`.MTREE`/archive), `verify` (three checks),
   `convert` (pipeline), `system` (`pkexec`), `settings`
   (`~/.config/pkg_convert/`), `i18n`.
-- `src/gui/app.rs` — the GUI. `src/gui/fonts.rs` — embedded fonts.
+- `src/gui/app.rs` — the GUI. `src/gui/fonts.rs` — embedded fonts. `src/gui/primary.rs` —
+  Linux selection: text marked with the mouse goes to the PRIMARY selection
+  (middle-click paste); the normal clipboard stays untouched.
 - `assets/dep_names.json` — name table. `assets/lang/` — texts.
 - `pkg_convert.desktop` — launcher.
 
