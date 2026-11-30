@@ -15,7 +15,7 @@ Options:
   -o, --out DIR      output directory (default: current directory)
       --with-sources also write PKGBUILD and src/staging next to the package
       --no-verify    skip the checks after building
-      --x11          GUI only: use X11/XWayland (enables drag and drop under Wayland)
+      --wayland      GUI only: native Wayland instead of X11/XWayland (no drag and drop)
   -h, --help         show this help
   -V, --version      show the version";
 

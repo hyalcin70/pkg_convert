@@ -36,11 +36,12 @@ fn run_gui() -> eframe::Result {
     )
 }
 
-/// X11 wird nur auf ausdruecklichen Wunsch erzwungen (`--x11` oder `PKG_CONVERT_X11=1`)
-/// und nur, wenn ein X-Server (`DISPLAY`, auch XWayland) erreichbar ist.
+/// Standard ist X11 (auch XWayland), sobald ein X-Server erreichbar ist: nur dort
+/// liefert winit abgelegte Dateien. Natives Wayland gibt es mit `--wayland` oder
+/// `PKG_CONVERT_WAYLAND=1`.
 fn wants_x11(args: &[String], env_flag: Option<&str>, has_display: bool) -> bool {
-    let asked = args.iter().any(|a| a == "--x11") || matches!(env_flag, Some("1"));
-    asked && has_display
+    let wayland = args.iter().any(|a| a == "--wayland") || matches!(env_flag, Some("1"));
+    has_display && !wayland
 }
 
 /// winit waehlt Wayland, sobald `WAYLAND_DISPLAY` gesetzt ist. Dessen Wayland-Teil
@@ -54,10 +55,10 @@ fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let x11 = wants_x11(
         &args,
-        std::env::var("PKG_CONVERT_X11").ok().as_deref(),
+        std::env::var("PKG_CONVERT_WAYLAND").ok().as_deref(),
         std::env::var_os("DISPLAY").is_some(),
     );
-    args.retain(|a| a != "--x11");
+    args.retain(|a| a != "--wayland" && a != "--x11");
     if x11 {
         force_x11();
     }
@@ -87,11 +88,11 @@ mod tests {
     }
 
     #[test]
-    fn x11_nur_auf_wunsch_und_mit_display() {
-        assert!(!wants_x11(&args(&[]), None, true));
-        assert!(wants_x11(&args(&["--x11"]), None, true));
-        assert!(wants_x11(&args(&[]), Some("1"), true));
-        assert!(!wants_x11(&args(&[]), Some("0"), true));
-        assert!(!wants_x11(&args(&["--x11"]), None, false));
+    fn x11_ist_standard_wayland_nur_auf_wunsch() {
+        assert!(wants_x11(&args(&[]), None, true));
+        assert!(!wants_x11(&args(&["--wayland"]), None, true));
+        assert!(!wants_x11(&args(&[]), Some("1"), true));
+        assert!(wants_x11(&args(&[]), Some("0"), true));
+        assert!(!wants_x11(&args(&[]), None, false));
     }
 }
