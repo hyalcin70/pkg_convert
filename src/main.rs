@@ -36,8 +36,31 @@ fn run_gui() -> eframe::Result {
     )
 }
 
+/// X11 wird nur auf ausdruecklichen Wunsch erzwungen (`--x11` oder `PKG_CONVERT_X11=1`)
+/// und nur, wenn ein X-Server (`DISPLAY`, auch XWayland) erreichbar ist.
+fn wants_x11(args: &[String], env_flag: Option<&str>, has_display: bool) -> bool {
+    let asked = args.iter().any(|a| a == "--x11") || matches!(env_flag, Some("1"));
+    asked && has_display
+}
+
+/// winit waehlt Wayland, sobald `WAYLAND_DISPLAY` gesetzt ist. Dessen Wayland-Teil
+/// liefert keine abgelegten Dateien; ohne die Variable nimmt winit X11.
+fn force_x11() {
+    std::env::remove_var("WAYLAND_DISPLAY");
+    std::env::remove_var("WAYLAND_SOCKET");
+}
+
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let x11 = wants_x11(
+        &args,
+        std::env::var("PKG_CONVERT_X11").ok().as_deref(),
+        std::env::var_os("DISPLAY").is_some(),
+    );
+    args.retain(|a| a != "--x11");
+    if x11 {
+        force_x11();
+    }
     let _ = core::i18n::Lang::detect();
     if args.is_empty() {
         if let Err(error) = run_gui() {
@@ -52,5 +75,23 @@ fn main() {
             eprintln!("error: {error}\n\n{}", cli::USAGE);
             std::process::exit(2);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wants_x11;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn x11_nur_auf_wunsch_und_mit_display() {
+        assert!(!wants_x11(&args(&[]), None, true));
+        assert!(wants_x11(&args(&["--x11"]), None, true));
+        assert!(wants_x11(&args(&[]), Some("1"), true));
+        assert!(!wants_x11(&args(&[]), Some("0"), true));
+        assert!(!wants_x11(&args(&["--x11"]), None, false));
     }
 }

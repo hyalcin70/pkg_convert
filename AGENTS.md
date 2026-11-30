@@ -94,11 +94,14 @@ The same rule as in `git2pkg` applies here without exception.
 ## 4. Known platform limits
 
 - **Drag and drop under Wayland.** `winit` 0.30.13 has no file drop in its Wayland
-  backend (read in its source: `DroppedFile` exists only for X11). The GUI handles
-  `dropped_files`, so it works wherever winit delivers the event. Under native
-  Wayland use "Browse" or type the path and press Enter. Do not force X11 to hide
-  this: the maintainer runs Wayland. A real fix is a newer winit with Wayland drop
-  or an own `wl_data_device` implementation, and needs the maintainer's decision.
+  backend (read in its source: `DroppedFile` exists only for X11). The default
+  start follows the session (native Wayland there). `pkg_convert --x11` or
+  `PKG_CONVERT_X11=1` starts the GUI through X11/XWayland, where drop is
+  delivered; it is only honoured when `DISPLAY` is set. Never make X11 the
+  default: users run Wayland. Verified: with `--x11` the window is an X11 client.
+  Not verified: an actual drop onto the window. A real fix is a newer winit with
+  Wayland drop or an own `wl_data_device` implementation and needs the
+  maintainer's decision.
 - `pkgfile` needs its database (`pkgfile -u`, root) for the file-to-package
   lookup. The program does not update it.
 
