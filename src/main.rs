@@ -4,7 +4,7 @@ mod cli;
 
 /// Fenstersymbol aus dem eingebetteten PNG; ohne Symbol startet das Fenster trotzdem.
 fn window_icon() -> Option<eframe::egui::IconData> {
-    let bytes = include_bytes!("../assets/created_by_sattnek.png");
+    let bytes = include_bytes!("../assets/window_icon.png");
     let image = image::load_from_memory(bytes).ok()?.to_rgba8();
     let (width, height) = image.dimensions();
     Some(eframe::egui::IconData {
