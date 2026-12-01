@@ -5,6 +5,14 @@ working on `pkg_convert` (Rust). Read it before changing anything. Keep it
 accurate when the structure or the workflow changes. It is written in English
 on purpose.
 
+> **Think first, then answer.** Every reply must be grounded in the repository,
+> a file or an observed command output. If a statement cannot be verified, mark
+> it as unverified instead of guessing. Details: rule 13 in section 4.
+
+> User-facing documentation follows the languages of the program. Today
+> `README.md` (EN) exists; every further README must be kept consistent with it
+> (rule 10 in section 4). This agent guide is intentionally written in English.
+
 > **Remote.** None is configured. Never add a remote and never push. Commits
 > stay local until the maintainer asks explicitly.
 
@@ -36,7 +44,26 @@ package (`.pkg.tar.zst`). It is a Rust port of the Qt/C++ original and has an
   through `file`, `readelf` or `find | xargs`.
 - Package names that reach `pacman` are validated (`util::valid_package_name`).
 
-## 2. No hardcoding — the central rule
+## 2. Strict scope and non-goals
+
+`pkg_convert` converts **`.deb` and `.rpm` files for x86_64 into Arch Linux
+packages**, nothing else.
+
+Strictly out of scope — never add support or special cases for:
+
+- other target distributions or package formats than `.pkg.tar.zst`
+- building software from source (that is `git2pkg`)
+- other architectures, mobile apps, web apps, embedded toolchains
+
+Do not add package-specific or product-specific hacks to make one file convert.
+Generalize every change to file types, directory layouts and error classes.
+
+Positioning stays narrow: never claim that `pkg_convert` converts "any" or "all"
+packages. Speak of supported packages. Do not add feature promises to release
+notes, the README or the repository description. A converted package is a
+best-effort result; whether it runs is not guaranteed and must not be promised.
+
+## 3. No hardcoding — the central rule
 
 The same rule as in `git2pkg` applies here without exception.
 
@@ -60,14 +87,15 @@ The same rule as in `git2pkg` applies here without exception.
 6. **Do not claim more than is tested.** The program converts `.deb` and `.rpm`
    for x86_64 Arch. Never write that it converts "any" or "all" packages.
 
-## 3. Mandatory engineering rules
+## 4. Mandatory engineering rules
 
 1. **Never push, never add a remote, never push tags.**
 2. **The original is read-only.** The Qt/C++ project (`pkg_convert-dist`) is read
    for behaviour and look. Never write into it.
-3. **Texts live in `assets/lang/*.json`** (DE, EN, FR, ES, TR, PT). A test
-   requires identical keys in all six files. New GUI text means a new key in all
-   six. Logs and diagnostics are English.
+3. **Texts live in `assets/lang/*.json`** (DE, EN, FR, ES, TR, PT). A
+   test requires identical keys in all six files. New GUI text means a new key
+   in all six. Logs and diagnostics are English; do not add German log strings.
+   Texts that come from a tool (`bsdtar`, `pacman`) stay as the tool prints them.
 4. **Reproducible output.** Fixed mtimes for `.PKGINFO` and `.MTREE`,
    `gzip:!timestamp` for the `.MTREE`, a sorted file list. Nothing may depend on
    the clock, the user name or the host.
@@ -91,8 +119,56 @@ The same rule as in `git2pkg` applies here without exception.
 9. **Report what was not tested.** A report separates what was measured from what
    was only read. A GUI action that was not performed (drag and drop, install
    through `pkexec`) is reported as not tested.
+10. **Multilingual documentation.** Whenever a user-facing feature, scope or
+    support statement changes, update every existing README consistently. A
+    README must not claim more than the program does.
+11. **Mandatory `AGENTS.md` maintenance.** Every AI coding agent working here
+    MUST keep `AGENTS.md` (and therefore the `CLAUDE.md` symlink) up to date
+    whenever files or modules are added under `src/`, rules or workflows
+    change, or a milestone is reached. Do not fill it with bug-fix history; that
+    belongs in Git commits.
+12. **Feature-freeze guard.** While the version carries `alpha` or `beta`, stop
+    the maintainer before implementing a request that adds a new feature, option,
+    integration or support scope. Say clearly that it is a new feature and ask
+    for explicit confirmation. Refuse even an explicit request if the agent
+    judges that it would endanger the stability or reliability of the program;
+    explain the risk and offer a safer alternative. Bug fixes, robustness, tests,
+    documentation corrections and packaging fixes are not new features.
+13. **Verify before answering.** Before answering any question, check the
+    statement instead of reciting it from memory. Read the code or file, or run
+    the read-only command that settles the question, and name the evidence
+    (`file:line`, command output, documentation). Never present a guess as a
+    fact; if something cannot be verified, say so and mark it as unverified.
+    This also applies to the agent's own earlier statements: correct them as soon
+    as evidence contradicts them. Separate the finding from the cause; name a
+    cause only after a counter-test, and ask before "A caused B" whether A was
+    ever seen without B.
 
-## 4. Known platform limits
+Additional practical rules:
+
+- The main GUI is `src/gui/app.rs`; never create a second primary GUI module.
+- After each completed code change: run QA, restart the GUI with the current
+  release binary and commit locally. Do not push unless the maintainer asks
+  explicitly.
+- Create physical backups under `/home/hakan/Privat/projects/` when a backup
+  folder is requested; never delete old backups. Delete only files that the
+  agent created itself.
+- Before measuring or changing something, secure the subject first (copy or
+  backup); never work on the only copy.
+- Zstd level 15 matches the original (`--ultra -15`, 4 MiB window). A higher
+  level makes the package smaller but differs from the original; change it only
+  on the maintainer's order.
+- The Linux selection (mouse-marked text, middle-click paste) goes through the
+  PRIMARY selection (`src/gui/primary.rs`); the normal clipboard stays untouched.
+- The window id is `pkg_convert_rust`, not `pkg_convert`. The Qt original
+  installs a launcher and an icon named `pkg_convert`; sharing the id makes the
+  desktop show the original's icon for this window.
+- A launcher or icon is never installed by the program or by an agent without
+  the maintainer's order. `pkg_convert.desktop` in the repository is a template.
+- Packages in the maintainer's `Downloads/` and home directory are read and
+  measured only.
+
+## 5. Known platform limits
 
 - **Drag and drop under Wayland.** `winit` 0.30.13 has no file drop in its Wayland
   backend (read in its source: `DroppedFile` exists only for X11). The GUI therefore
@@ -104,7 +180,7 @@ The same rule as in `git2pkg` applies here without exception.
 - `pkgfile` needs its database (`pkgfile -u`, root) for the file-to-package
   lookup. The program does not update it.
 
-## 5. Layout
+## 6. Layout
 
 - `src/main.rs` — entry point, GUI/CLI dispatch. `src/cli.rs` — command line.
 - `src/core/` — `util` (processes, names, trees), `elf` (`DT_NEEDED`), `meta`
@@ -118,7 +194,13 @@ The same rule as in `git2pkg` applies here without exception.
 - `assets/dep_names.json` — name table. `assets/lang/` — texts.
 - `pkg_convert.desktop` — launcher.
 
-## 6. Mandatory QA workflow
+## 7. Mandatory QA and release workflow
+
+Before changes:
+
+1. Clean your own temporary files without touching Git data.
+2. Create a safety tag for larger changes, e.g.
+   `git tag backup-before-<short-description>`.
 
 After every change all four gates pass with zero warnings and zero errors:
 
@@ -141,3 +223,22 @@ Then:
 
 Keep this file current when modules are added or rules change. Bug-fix history
 belongs in the Git log, not here.
+
+Version bumps happen **only when cutting a release**: update `Cargo.toml` and
+`Cargo.lock` (via `cargo check`) and create an annotated tag
+`git tag -a v<VERSION> -m "Release v<VERSION>"`. Do not push tags unless the
+maintainer asks explicitly. Documentation-only commits need no version bump.
+
+---
+
+## 8. Current milestone
+
+Current version: `2.0.0-alpha.1` (Rust port of the Qt original `1.0.0-13`).
+
+- **alpha:** hardening and look-and-feel parity with the original. Fix real
+  failures generically; never hardcode package or application names.
+- **Open, not yet decided:** further README languages, an install path for the
+  launcher and icon, native Wayland file drop.
+- **beta → 2.0.0:** feature freeze, then a fresh round of conversion tests.
+
+When updating this section, keep the current version at the top accurate.
