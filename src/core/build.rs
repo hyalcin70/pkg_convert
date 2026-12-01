@@ -204,7 +204,7 @@ pub fn write_package(staging: &Path, spec: &PkgSpec, out_file: &Path) -> Result<
                 &[
                     "--zstd",
                     "--options",
-                    "zstd:compression-level=19",
+                    "zstd:compression-level=15",
                     "--uid",
                     "0",
                     "--gid",
