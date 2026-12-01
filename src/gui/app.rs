@@ -933,10 +933,7 @@ impl App {
                     ui.add_space(6.0);
                     ui.label(RichText::new(self.tr("infoDesc")).color(pal.text));
                     ui.add_space(6.0);
-                    ui.label(sub(
-                        pal,
-                        fmt(&self.tr("infoLicense"), &[env!("CARGO_PKG_LICENSE")]),
-                    ));
+                    ui.label(sub(pal, fmt(&self.tr("infoLicense"), &["GNU GPLv3"])));
                     ui.add_space(10.0);
                     ui.add(
                         egui::Image::new(egui::include_image!(

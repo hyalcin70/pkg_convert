@@ -4,7 +4,7 @@ Converts `.deb` and `.rpm` packages into installable **Arch Linux** packages
 (`.pkg.tar.zst`). Rust port of the Qt/C++ version, with an `egui` GUI and a CLI.
 Arch-based distributions only.
 
-> **Alpha.** No warranty. License: GPL-3.0-only, see `LICENSE`.
+> **Alpha.** No warranty. License: GNU GPLv3, see `LICENSE`.
 
 ## Differences from the Qt version
 
