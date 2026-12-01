@@ -9,9 +9,10 @@ on purpose.
 > a file or an observed command output. If a statement cannot be verified, mark
 > it as unverified instead of guessing. Details: rule 13 in section 4.
 
-> User-facing documentation follows the languages of the program. Today
-> `README.md` (EN) exists; every further README must be kept consistent with it
-> (rule 10 in section 4). This agent guide is intentionally written in English.
+> User-facing documentation is maintained in the six languages of the program:
+> `README.md` (EN), `README.de.md` (DE), `README.fr.md` (FR), `README.es.md` (ES),
+> `README.tr.md` (TR) and `README.pt.md` (PT). They must stay consistent with each
+> other (rule 10 in section 4). This agent guide is intentionally written in English.
 
 > **Repository.** `pkg_convert` is maintained at
 > [`hyalcin70/pkg_convert`](https://github.com/hyalcin70/pkg_convert); `origin`
@@ -239,7 +240,7 @@ Current version: `2.0.0-alpha.1` (Rust port of the Qt original `1.0.0-13`).
 
 - **alpha:** hardening and look-and-feel parity with the original. Fix real
   failures generically; never hardcode package or application names.
-- **Open, not yet decided:** further README languages, an install path for the
+- **Open, not yet decided:** an install path for the
   launcher and icon, native Wayland file drop.
 - **beta → 2.0.0:** feature freeze, then a fresh round of conversion tests.
 

@@ -1,5 +1,7 @@
 # pkg_convert (Rust)
 
+[English](README.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Türkçe](README.tr.md) | [Português](README.pt.md)
+
 Converts `.deb` and `.rpm` packages into installable **Arch Linux** packages
 (`.pkg.tar.zst`). Rust port of the Qt/C++ version, with an `egui` GUI and a CLI.
 Arch-based distributions only.
