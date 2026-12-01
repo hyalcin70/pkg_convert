@@ -35,12 +35,15 @@ Nécessite : `libarchive` (`bsdtar`), `pacman`, `pkgfile` (base de données :
 
 ## Compilation
 
-Nécessite `git` et la chaîne d'outils Rust (1.89 ou plus récent : `sudo pacman -S rust`, ou `rustup` puis `rustup default stable`).
+Nécessite `git` et une chaîne d'outils Rust.
 
     git clone https://github.com/hyalcin70/pkg_convert
     cd pkg_convert
+    rustup default stable
     cargo build --release
     ./target/release/pkg_convert        # lance l'interface
+
+`pkg_convert` nécessite Rust 1.89 ou plus récent. Linux Mint 22.3 (Ubuntu 24.04) fournit 1.75 et Debian 13 fournit 1.85 ; `rustup default stable` apporte une chaîne d'outils assez récente. Sous Arch, le paquet `rust` est assez récent (`sudo pacman -S rust`) ; la ligne `rustup` est alors inutile.
 
 Les tests appellent des outils externes (ceux indiqués sous « Utilisation », plus `binutils`). Lancement :
 

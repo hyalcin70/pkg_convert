@@ -36,12 +36,15 @@ Gerekenler: `libarchive` (`bsdtar`), `pacman`, `pkgfile` (veritabanı:
 
 ## Derleme
 
-`git` ve Rust araç zinciri gerekir (1.89 veya daha yeni: `sudo pacman -S rust` ya da `rustup`, ardından `rustup default stable`).
+`git` ve bir Rust araç zinciri gerekir.
 
     git clone https://github.com/hyalcin70/pkg_convert
     cd pkg_convert
+    rustup default stable
     cargo build --release
     ./target/release/pkg_convert        # arayüzü başlatır
+
+`pkg_convert` için Rust 1.89 veya daha yenisi gerekir. Linux Mint 22.3 (Ubuntu 24.04) 1.75, Debian 13 ise 1.85 sürümünü getirir - `rustup default stable` yeterince yeni bir araç zinciri sağlar. Arch'ta `rust` paketi yeterince günceldir (`sudo pacman -S rust`); bu durumda `rustup` satırı atlanır.
 
 Testler harici araçları çağırır («Kullanım» bölümünde sayılanlar ve ayrıca `binutils`). Çalıştırma:
 
