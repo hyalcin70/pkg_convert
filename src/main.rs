@@ -88,7 +88,7 @@ mod tests {
     }
 
     #[test]
-    fn x11_ist_standard_wayland_nur_auf_wunsch() {
+    fn x11_is_default_wayland_only_on_request() {
         assert!(wants_x11(&args(&[]), None, true));
         assert!(!wants_x11(&args(&["--wayland"]), None, true));
         assert!(!wants_x11(&args(&[]), Some("1"), true));

@@ -270,7 +270,38 @@ pub fn move_games_binaries(staging: &Path) -> Vec<String> {
         })
     });
     moved.sort();
+    retarget_desktop_exec(staging, &moved);
     moved
+}
+
+/// Points `Exec=`/`TryExec=` of the package's `.desktop` files from
+/// `/usr/games/<name>` to `/usr/bin/<name>` for every moved program.
+fn retarget_desktop_exec(staging: &Path, moved: &[String]) {
+    if moved.is_empty() {
+        return;
+    }
+    let apps = staging.join("usr/share/applications");
+    for path in super::deps::walk_files(&apps) {
+        let is_file = fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_file());
+        if !is_file || path.extension().and_then(|e| e.to_str()) != Some("desktop") {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let mut new = text.clone();
+        for name in moved {
+            new = new.replace(&format!("/usr/games/{name}"), &format!("/usr/bin/{name}"));
+        }
+        if new != text {
+            let parent = path.parent().unwrap_or(&apps).to_path_buf();
+            with_writable(&parent, || {
+                with_writable(&path, || {
+                    let _ = fs::write(&path, new);
+                })
+            });
+        }
+    }
 }
 
 fn is_executable(path: &Path) -> bool {
@@ -410,6 +441,10 @@ pub fn resolve_desktop_icons(staging: &Path) -> usize {
     let mut changed = 0;
     for path in super::deps::walk_files(&apps) {
         if path.extension().and_then(|e| e.to_str()) != Some("desktop") {
+            continue;
+        }
+        // A symlink from the package could point anywhere on this system.
+        if fs::symlink_metadata(&path).is_ok_and(|m| !m.file_type().is_file()) {
             continue;
         }
         let Ok(text) = fs::read_to_string(&path) else {
@@ -583,6 +618,55 @@ mod tests {
         let out = root.join("x.pkg.tar.zst");
         assert!(write_package(&staging, &spec(), &out).is_err());
         assert!(!out.exists());
+        crate::core::util::remove_tree(&root);
+    }
+
+    #[test]
+    fn desktop_file_symlink_is_never_rewritten() {
+        let root = tmp("desk-link");
+        let apps = root.join("usr/share/applications");
+        fs::create_dir_all(&apps).unwrap();
+        fs::create_dir_all(root.join("opt/app")).unwrap();
+        fs::write(root.join("opt/app/foo.png"), "x").unwrap();
+        let outside = root.join("outside.desktop");
+        fs::write(&outside, "[Desktop Entry]\nName=V\nIcon=foo\n").unwrap();
+        let staging = root.join("pkg");
+        fs::create_dir_all(staging.join("usr/share/applications")).unwrap();
+        fs::create_dir_all(staging.join("opt/app")).unwrap();
+        fs::write(staging.join("opt/app/foo.png"), "x").unwrap();
+        std::os::unix::fs::symlink(&outside, staging.join("usr/share/applications/x.desktop"))
+            .unwrap();
+        assert_eq!(resolve_desktop_icons(&staging), 0);
+        assert_eq!(
+            fs::read_to_string(&outside).unwrap(),
+            "[Desktop Entry]\nName=V\nIcon=foo\n"
+        );
+        crate::core::util::remove_tree(&root);
+    }
+
+    #[test]
+    fn moved_games_program_is_retargeted_in_desktop_file() {
+        let root = tmp("desk-games");
+        let apps = root.join("usr/share/applications");
+        fs::create_dir_all(root.join("usr/games")).unwrap();
+        fs::create_dir_all(&apps).unwrap();
+        let Some(real) = ["/usr/bin/true", "/bin/true"]
+            .iter()
+            .find(|p| Path::new(p).is_file())
+        else {
+            return;
+        };
+        fs::copy(real, root.join("usr/games/foo")).unwrap();
+        fs::write(
+            apps.join("foo.desktop"),
+            "[Desktop Entry]\nExec=/usr/games/foo %U\nTryExec=/usr/games/foo\n",
+        )
+        .unwrap();
+        assert_eq!(move_games_binaries(&root), ["foo"]);
+        let text = fs::read_to_string(apps.join("foo.desktop")).unwrap();
+        assert!(text.contains("Exec=/usr/bin/foo %U"));
+        assert!(text.contains("TryExec=/usr/bin/foo"));
+        assert!(!text.contains("/usr/games"));
         crate::core::util::remove_tree(&root);
     }
 

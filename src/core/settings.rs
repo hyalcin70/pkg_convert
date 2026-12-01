@@ -88,7 +88,7 @@ mod tests {
     }
 
     #[test]
-    fn speichern_und_laden() {
+    fn save_and_load() {
         let path = tmp("rt");
         let mut s = Settings {
             theme: "dark".into(),

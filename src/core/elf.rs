@@ -119,7 +119,10 @@ pub fn needed(path: &Path) -> Option<Needed> {
             names: Vec::new(),
         })
     };
-    if phentsize == 0 || phnum == 0 || phnum > 4096 {
+    // A program header entry is 32 (ELF32) or 56 (ELF64) bytes; anything smaller
+    // would make the field reads below run past the entry.
+    let min_entry = if reader.wide { 56 } else { 32 };
+    if phentsize < min_entry || phnum == 0 || phnum > 4096 {
         return empty(reader.wide);
     }
     let table = read_at(&mut file, phoff, (phentsize * phnum) as usize)?;
@@ -239,5 +242,23 @@ mod tests {
         assert!(!is_elf(&path));
         assert!(needed(&path).is_none());
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn undersized_program_header_entries_do_not_panic() {
+        let Some(real) = ["/usr/bin/true", "/bin/true"]
+            .iter()
+            .find(|p| std::path::Path::new(p).is_file())
+        else {
+            return;
+        };
+        let mut bytes = std::fs::read(real).unwrap();
+        bytes[0x36..0x38].copy_from_slice(&4u16.to_le_bytes());
+        bytes[0x38..0x3a].copy_from_slice(&3u16.to_le_bytes());
+        let path = std::env::temp_dir().join(format!("pkgconv-elf-{}", std::process::id()));
+        std::fs::write(&path, bytes).unwrap();
+        let result = needed(&path);
+        let _ = std::fs::remove_file(&path);
+        assert!(result.is_some_and(|n| n.names.is_empty()));
     }
 }

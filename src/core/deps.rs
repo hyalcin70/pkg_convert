@@ -57,6 +57,19 @@ pub trait Repo {
     fn is_installed(&self, name: &str) -> bool;
 }
 
+/// A name that cannot be mistaken for a pacman option or a list of targets.
+fn is_plain_target(target: &str) -> bool {
+    !target.is_empty() && !target.starts_with('-') && !target.chars().any(char::is_whitespace)
+}
+
+/// The one package name in pacman's output. A package group prints all its
+/// members: that is not a single provider, so it counts as no match.
+fn single_name(stdout: &str) -> Option<String> {
+    let mut names = stdout.lines().map(str::trim).filter(|l| !l.is_empty());
+    let first = names.next()?;
+    names.next().is_none().then(|| first.to_string())
+}
+
 /// Real queries via `pacman` and `pkgfile` (with a cache).
 #[derive(Default)]
 pub struct SystemRepo {
@@ -70,16 +83,16 @@ impl Repo for SystemRepo {
         if let Some(hit) = self.providers.borrow().get(target) {
             return hit.clone();
         }
-        let out = run(
-            "pacman",
-            &["-Sddp", "--print-format", "%n", "--noconfirm", target],
-        );
-        let value = if out.ok {
-            out.stdout
-                .lines()
-                .map(str::trim)
-                .find(|l| !l.is_empty())
-                .map(str::to_string)
+        let value = if is_plain_target(target) {
+            let out = run(
+                "pacman",
+                &["-Sddp", "--print-format", "%n", "--noconfirm", target],
+            );
+            if out.ok {
+                single_name(&out.stdout)
+            } else {
+                None
+            }
         } else {
             None
         };
@@ -514,7 +527,18 @@ mod tests {
     }
 
     #[test]
-    fn soname_zu_provides_eintrag() {
+    fn options_and_groups_are_no_provider() {
+        assert!(!is_plain_target("--help"));
+        assert!(!is_plain_target("a b"));
+        assert!(!is_plain_target(""));
+        assert!(is_plain_target("libz.so=1-64"));
+        assert_eq!(single_name("zlib\n").as_deref(), Some("zlib"));
+        assert_eq!(single_name("baobab\nepiphany\n"), None);
+        assert_eq!(single_name(""), None);
+    }
+
+    #[test]
+    fn soname_maps_to_provides_entry() {
         assert_eq!(
             soname_spec("libz.so.1", true).as_deref(),
             Some("libz.so=1-64")
