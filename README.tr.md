@@ -36,7 +36,15 @@ Gerekenler: `libarchive` (`bsdtar`), `pacman`, `pkgfile` (veritabanı:
 
 ## Derleme
 
+`git` ve Rust araç zinciri gerekir (1.89 veya daha yeni: `sudo pacman -S rust` ya da `rustup`).
+
+    git clone https://github.com/hyalcin70/pkg_convert
+    cd pkg_convert
     cargo build --release
+    ./target/release/pkg_convert        # arayüzü başlatır
+
+Testler harici araçları çağırır («Kullanım» bölümünde sayılanlar ve ayrıca `binutils`). Çalıştırma:
+
     cargo test
 
 ## Lisans

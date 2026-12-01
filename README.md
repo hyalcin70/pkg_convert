@@ -34,7 +34,15 @@ Needs: `libarchive` (`bsdtar`), `pacman`, `pkgfile` (database: `sudo pkgfile -u`
 
 ## Build
 
+Needs `git` and the Rust toolchain (1.89 or newer: `sudo pacman -S rust`, or `rustup`).
+
+    git clone https://github.com/hyalcin70/pkg_convert
+    cd pkg_convert
     cargo build --release
+    ./target/release/pkg_convert        # starts the GUI
+
+The tests call external tools (the ones listed under Usage, plus `binutils`). Run them with:
+
     cargo test
 
 ## License

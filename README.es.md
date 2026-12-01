@@ -35,7 +35,15 @@ Requiere: `libarchive` (`bsdtar`), `pacman`, `pkgfile` (base de datos:
 
 ## Compilación
 
+Requiere `git` y la cadena de herramientas de Rust (1.89 o posterior: `sudo pacman -S rust`, o `rustup`).
+
+    git clone https://github.com/hyalcin70/pkg_convert
+    cd pkg_convert
     cargo build --release
+    ./target/release/pkg_convert        # inicia la interfaz
+
+Las pruebas llaman a herramientas externas (las indicadas en «Uso», además de `binutils`). Ejecución:
+
     cargo test
 
 ## Licencia
