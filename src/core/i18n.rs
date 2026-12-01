@@ -131,19 +131,37 @@ mod tests {
                 assert!(!value.trim().is_empty(), "{}:{key} ist leer", lang.code());
             }
         }
-        for key in ["verifyOk"] {
-            let de = &all["de"][key];
+        // Jeder Platzhalter `%N` und jeder Zeilenumbruch der deutschen Vorlage muss
+        // in jeder Sprache vorkommen, sonst fehlt zur Laufzeit ein Wert.
+        let placeholders = |text: &str| -> Vec<String> {
+            let mut found: Vec<String> = text
+                .match_indices('%')
+                .filter_map(|(i, _)| {
+                    let digits: String = text[i + 1..]
+                        .chars()
+                        .take_while(|c| c.is_ascii_digit())
+                        .collect();
+                    (!digits.is_empty()).then(|| format!("%{digits}"))
+                })
+                .collect();
+            found.sort();
+            found
+        };
+        for (key, de) in &all["de"] {
             for lang in Lang::ALL {
                 let text = &all[lang.code()][key];
-                for n in 1..=3 {
-                    let marker = format!("%{n}");
-                    assert_eq!(
-                        de.contains(&marker),
-                        text.contains(&marker),
-                        "{}:{key} Platzhalter {marker}",
-                        lang.code()
-                    );
-                }
+                assert_eq!(
+                    placeholders(de),
+                    placeholders(text),
+                    "{}:{key} Platzhalter",
+                    lang.code()
+                );
+                assert_eq!(
+                    de.matches('\n').count(),
+                    text.matches('\n').count(),
+                    "{}:{key} Zeilenumbrueche",
+                    lang.code()
+                );
             }
         }
     }
