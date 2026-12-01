@@ -13,8 +13,10 @@ on purpose.
 > `README.md` (EN) exists; every further README must be kept consistent with it
 > (rule 10 in section 4). This agent guide is intentionally written in English.
 
-> **Remote.** None is configured. Never add a remote and never push. Commits
-> stay local until the maintainer asks explicitly.
+> **Repository.** `pkg_convert` is maintained at
+> [`hyalcin70/pkg_convert`](https://github.com/hyalcin70/pkg_convert); `origin`
+> is the canonical remote. Never push without an explicit request from the
+> maintainer. Commits stay local until then.
 
 ---
 
@@ -89,7 +91,7 @@ The same rule as in `git2pkg` applies here without exception.
 
 ## 4. Mandatory engineering rules
 
-1. **Never push, never add a remote, never push tags.**
+1. **Never push, never push tags, without an explicit request from the maintainer.**
 2. **The original is read-only.** The Qt/C++ project (`pkg_convert-dist`) is read
    for behaviour and look. Never write into it.
 3. **Texts live in `assets/lang/*.json`** (DE, EN, FR, ES, TR, PT). A
