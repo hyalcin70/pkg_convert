@@ -1,7 +1,7 @@
 {
  "allOk": "✅ alle aufgelöst",
  "archLabel": "Architektur: ",
- "autoVerify": "Nach dem Bau prüfen (ohne Root)",
+ "autoVerify": "Nach dem Bau prüfen",
  "brandFallback": "created by SattNEK",
  "browse": "Durchsuchen",
  "build": "Paket bauen",

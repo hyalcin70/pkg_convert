@@ -1,7 +1,7 @@
 {
  "allOk": "✅ todas resueltas",
  "archLabel": "Arquitectura: ",
- "autoVerify": "Comprobar tras la construcción (sin root)",
+ "autoVerify": "Comprobar tras la construcción",
  "brandFallback": "created by SattNEK",
  "browse": "Examinar",
  "build": "Construir paquete",

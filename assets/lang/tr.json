@@ -1,7 +1,7 @@
 {
  "allOk": "✅ hepsi çözüldü",
  "archLabel": "Mimari: ",
- "autoVerify": "Oluşturduktan sonra denetle (root olmadan)",
+ "autoVerify": "Oluşturduktan sonra denetle",
  "brandFallback": "created by SattNEK",
  "browse": "Görüntüle",
  "build": "Paket oluştur",
