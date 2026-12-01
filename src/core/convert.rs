@@ -1,5 +1,5 @@
-//! Ablauf einer Umwandlung: entpacken -> Metadaten -> Abhaengigkeiten ->
-//! Paket bauen -> pruefen. Ohne GUI-Bezug, von GUI und CLI gemeinsam genutzt.
+//! Conversion flow: unpack -> metadata -> dependencies ->
+//! build package -> verify. GUI-independent, shared by GUI and CLI.
 
 use super::build::{self, PkgSpec};
 use super::deps::{self, Repo, Tables};
@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Output {
-    /// Nur das `.pkg.tar.zst`.
+    /// Only the `.pkg.tar.zst`.
     PackageOnly,
-    /// Paket plus Unterordner `<name>-<version>` mit PKGBUILD und `src/staging`.
+    /// Package plus subfolder `<name>-<version>` containing PKGBUILD and `src/staging`.
     WithSources,
 }
 
@@ -40,8 +40,8 @@ pub struct Converted {
     pub report: Option<Report>,
 }
 
-/// Metadaten fuer die Anzeige nach dem Auswaehlen einer Datei. Entpackt die
-/// Nutzdaten nicht.
+/// Metadata for display after a file is selected. Does not unpack the
+/// payload.
 pub fn preview(path: &Path) -> Result<Preview, String> {
     let format = Format::from_path(path).ok_or("not a .deb or .rpm file")?;
     let work = work_dir("preview")?;
@@ -61,7 +61,7 @@ pub fn preview(path: &Path) -> Result<Preview, String> {
     })
 }
 
-/// Baut aus `meta` die Paketbeschreibung.
+/// Builds the package description from `meta`.
 pub fn spec_from(meta: &Meta, backup: Vec<String>, depends: Vec<String>) -> PkgSpec {
     let version = if meta.version.trim().is_empty() {
         "1.0".to_string()
@@ -92,7 +92,7 @@ pub struct Request<'a> {
     pub verify: bool,
 }
 
-/// Fuehrt die komplette Umwandlung aus. Der Arbeitsordner wird immer entfernt.
+/// Runs the complete conversion. The working directory is always removed.
 pub fn convert(
     request: &Request<'_>,
     tables: &Tables,
@@ -100,8 +100,8 @@ pub fn convert(
     log: &mut dyn FnMut(&str),
 ) -> Result<Converted, String> {
     let format = Format::from_path(request.input).ok_or("not a .deb or .rpm file")?;
-    // Unterprozesse laufen in anderen Ordnern: relative Pfade wuerden dort
-    // ins Leere zeigen.
+    // Subprocesses run in other directories: relative paths would point
+    // to nothing there.
     let absolute = |p: &Path| std::path::absolute(p).map_err(|e| format!("{}: {e}", p.display()));
     let input = absolute(request.input)?;
     let out_dir = absolute(request.out_dir)?;
@@ -144,7 +144,7 @@ fn run_convert(
     let base_name = meta::sanitize_name(&meta.package);
     let resolution = deps::analyse(staging, &meta, &base_name, format, tables, repo);
     let depends: Vec<String> = resolution.depends.iter().map(|d| d.spec.clone()).collect();
-    // Nur Dateien, die wirklich im Paket liegen, duerfen als `backup` stehen.
+    // Only files that are really in the package may be listed as `backup`.
     let backup: Vec<String> = unpacked
         .conffiles
         .iter()
@@ -182,8 +182,8 @@ fn run_convert(
         let target = dir.join("src/staging");
         remove_tree(&target);
         fs::create_dir_all(dir.join("src")).map_err(|e| e.to_string())?;
-        // Verschieben statt kopieren: Arbeitsordner und Ziel liegen oft auf
-        // demselben Dateisystem (kein doppelter Platzbedarf).
+        // Move instead of copy: working directory and target are often on
+        // the same filesystem (no double space requirement).
         if fs::rename(staging, &target).is_err() {
             copy_tree(staging, &target)?;
         }
@@ -215,7 +215,7 @@ fn run_convert(
     })
 }
 
-/// Kopiert einen Baum und erhaelt Symlinks mit ihrem Rohtext.
+/// Copies a tree and preserves symlinks with their raw text.
 pub fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
     fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
     for entry in fs::read_dir(from)
@@ -238,7 +238,7 @@ pub fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Hilfsprogramme, ohne die eine Umwandlung nicht laeuft.
+/// Helper programs without which a conversion cannot run.
 pub struct ToolNeed {
     pub command: &'static str,
     pub package: &'static str,
@@ -285,7 +285,7 @@ pub const TOOLS: &[ToolNeed] = &[
     },
 ];
 
-/// Fehlende Werkzeuge (`command`, `package`, `for_what`).
+/// Missing tools (`command`, `package`, `for_what`).
 pub fn missing_tools() -> Vec<(&'static str, &'static str, &'static str)> {
     TOOLS
         .iter()
@@ -299,13 +299,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn spec_aus_metadaten() {
+    fn spec_from_metadata() {
         let meta = Meta {
             package: "Example_App".into(),
             version: "1:2.0~rc1".into(),
             release: "3.fc43".into(),
             architecture: "amd64".into(),
-            summary: "Kurz\nLang".into(),
+            summary: "Short\nLong".into(),
             license: String::new(),
             ..Meta::default()
         };
@@ -315,16 +315,16 @@ mod tests {
         assert_eq!(spec.release, "3");
         assert_eq!(spec.arch, "x86_64");
         assert_eq!(spec.license, "custom");
-        assert_eq!(spec.description, "Kurz");
+        assert_eq!(spec.description, "Short");
         assert_eq!(spec.file_name(), "example_app-2.0rc1-3-x86_64.pkg.tar.zst");
     }
 
     #[test]
-    fn relativer_ausgabepfad_funktioniert() {
+    fn relative_output_path_works() {
         let base = std::env::temp_dir().join(format!("pkgconv-rel-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
-        // Minimales .deb: nur ar + control + data.
+        // Minimal .deb: only ar + control + data.
         let deb = base.join("mini.deb");
         let ok = super::super::extract::tests_support::write_mini_deb(&deb);
         if !ok {
@@ -350,16 +350,16 @@ mod tests {
     }
 
     #[test]
-    fn baum_kopieren_erhaelt_symlinks() {
+    fn copy_tree_preserves_symlinks() {
         let base = std::env::temp_dir().join(format!("pkgconv-cp-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(base.join("a/b")).unwrap();
         fs::write(base.join("a/b/f"), "x").unwrap();
-        std::os::unix::fs::symlink("/gibt/es/nicht", base.join("a/dead")).unwrap();
+        std::os::unix::fs::symlink("/does/not/exist", base.join("a/dead")).unwrap();
         copy_tree(&base.join("a"), &base.join("z")).unwrap();
         assert_eq!(
             fs::read_link(base.join("z/dead")).unwrap(),
-            Path::new("/gibt/es/nicht")
+            Path::new("/does/not/exist")
         );
         assert_eq!(fs::read_to_string(base.join("z/b/f")).unwrap(), "x");
         let _ = fs::remove_dir_all(base);

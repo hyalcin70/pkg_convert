@@ -2,7 +2,7 @@ use pkg_convert::{core, gui};
 
 mod cli;
 
-/// Fenstersymbol aus dem eingebetteten PNG; ohne Symbol startet das Fenster trotzdem.
+/// Window icon from the embedded PNG; without it the window still starts.
 fn window_icon() -> Option<eframe::egui::IconData> {
     let bytes = include_bytes!("../assets/window_icon.png");
     let image = image::load_from_memory(bytes).ok()?.to_rgba8();
@@ -36,16 +36,16 @@ fn run_gui() -> eframe::Result {
     )
 }
 
-/// Standard ist X11 (auch XWayland), sobald ein X-Server erreichbar ist: nur dort
-/// liefert winit abgelegte Dateien. Natives Wayland gibt es mit `--wayland` oder
+/// The default is X11 (also XWayland) as soon as an X server is reachable: only there
+/// does winit deliver dropped files. Native Wayland is available with `--wayland` or
 /// `PKG_CONVERT_WAYLAND=1`.
 fn wants_x11(args: &[String], env_flag: Option<&str>, has_display: bool) -> bool {
     let wayland = args.iter().any(|a| a == "--wayland") || matches!(env_flag, Some("1"));
     has_display && !wayland
 }
 
-/// winit waehlt Wayland, sobald `WAYLAND_DISPLAY` gesetzt ist. Dessen Wayland-Teil
-/// liefert keine abgelegten Dateien; ohne die Variable nimmt winit X11.
+/// winit picks Wayland as soon as `WAYLAND_DISPLAY` is set. Its Wayland part
+/// does not deliver dropped files; without the variable winit uses X11.
 fn force_x11() {
     std::env::remove_var("WAYLAND_DISPLAY");
     std::env::remove_var("WAYLAND_SOCKET");

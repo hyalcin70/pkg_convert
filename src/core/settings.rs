@@ -1,4 +1,4 @@
-//! Persistente Einstellungen (`~/.config/pkg_convert/settings.json`).
+//! Persistent settings (`~/.config/pkg_convert/settings.json`).
 
 use super::util::config_dir;
 use serde::{Deserialize, Serialize};
@@ -8,14 +8,14 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// `light` | `dark`; leer = Systemvorgabe.
+    /// `light` | `dark`; empty = system default.
     pub theme: String,
-    /// Sprachkuerzel; leer = aus der Locale.
+    /// Language code; empty = taken from the locale.
     pub lang: String,
     pub auto_verify: bool,
     pub last_src_dir: Option<PathBuf>,
     pub last_out_dir: Option<PathBuf>,
-    /// Namen der ueber das Programm installierten Pakete.
+    /// Names of the packages installed through the program.
     pub installed: Vec<String>,
 }
 
@@ -44,8 +44,8 @@ impl Settings {
             .unwrap_or_default()
     }
 
-    /// Schreibt atomar (Temp-Datei + `rename`), damit ein Absturz mitten im
-    /// Schreiben die Datei nicht halb zuruecklaesst.
+    /// Writes atomically (temp file + `rename`) so that a crash in the middle of
+    /// writing does not leave the file half-written.
     pub fn save_to(&self, path: &Path) -> bool {
         let Some(parent) = path.parent() else {
             return false;
@@ -106,14 +106,14 @@ mod tests {
     }
 
     #[test]
-    fn defekte_oder_fehlende_datei_gibt_defaults() {
+    fn broken_or_missing_file_gives_defaults() {
         let path = tmp("bad");
         let _ = fs::remove_file(&path);
         assert_eq!(Settings::load_from(&path), Settings::default());
-        fs::write(&path, "{ kein json").unwrap();
+        fs::write(&path, "{ not json").unwrap();
         assert_eq!(Settings::load_from(&path), Settings::default());
-        // Unbekannte und fehlende Felder sind kein Fehler.
-        fs::write(&path, r#"{"theme":"dark","neu":1}"#).unwrap();
+        // Unknown and missing fields are not an error.
+        fs::write(&path, r#"{"theme":"dark","new":1}"#).unwrap();
         let loaded = Settings::load_from(&path);
         assert_eq!(loaded.theme, "dark");
         assert!(loaded.auto_verify);

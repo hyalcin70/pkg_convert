@@ -1,13 +1,13 @@
-//! Pruefung eines gebauten Pakets ohne Root, ohne Download und ohne
-//! Installation (ersetzt den Fake-Root der Qt-Fassung).
+//! Verification of a built package without root, without downloads and
+//! without installation (replaces the fake root of the Qt version).
 //!
-//! 1. Archiv: `bsdtar -t` und `pacman -Qip` muessen es lesen; `.PKGINFO` und
-//!    `.MTREE` muessen vorhanden sein, es muss Nutzdateien geben.
-//! 2. Abhaengigkeiten: `pacman -U --print` (Trockenlauf) muss die
-//!    Abhaengigkeiten gegen die Sync-Datenbanken aufloesen koennen.
-//! 3. ELF: jede `DT_NEEDED`-Soname eines mitgelieferten Programms muss im
-//!    Paket liegen, vom System geliefert werden oder von einer
-//!    eingetragenen Abhaengigkeit stammen.
+//! 1. Archive: `bsdtar -t` and `pacman -Qip` must be able to read it; `.PKGINFO`
+//!    and `.MTREE` must be present, and there must be payload files.
+//! 2. Dependencies: `pacman -U --print` (dry run) must be able to resolve the
+//!    dependencies against the sync databases.
+//! 3. ELF: every `DT_NEEDED` soname of a shipped program must be in the
+//!    package, be provided by the system, or come from a declared
+//!    dependency.
 
 use super::deps::{soname_path_regex, soname_spec, Repo};
 use super::elf;
@@ -20,12 +20,12 @@ pub enum Status {
     Ok,
     Warn,
     Fail,
-    /// Nicht geprueft (Werkzeug fehlt).
+    /// Not checked (tool missing).
     Skipped,
 }
 
-/// Ein uebersetzbarer Teil einer Pruefmeldung: Schluessel in `assets/lang/*.json`
-/// plus Werte fuer `%1`, `%2`, ... Der englische `detail` bleibt fuer CLI und Logs.
+/// A translatable part of a check message: key in `assets/lang/*.json`
+/// plus values for `%1`, `%2`, ... The English `detail` stays for CLI and logs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
     pub key: &'static str,
@@ -46,15 +46,15 @@ pub struct Check {
     pub name: &'static str,
     pub status: Status,
     pub detail: String,
-    /// Uebersetzbare Fassung von `detail`; leer, wenn die Meldung nur
-    /// Werkzeugausgabe ist.
+    /// Translatable version of `detail`; empty if the message is only
+    /// tool output.
     pub notes: Vec<Note>,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Report {
     pub checks: Vec<Check>,
-    /// Pakete, die `pacman -U` zusaetzlich installieren wuerde.
+    /// Packages that `pacman -U` would additionally install.
     pub would_install: Vec<String>,
 }
 
@@ -64,7 +64,7 @@ impl Report {
     }
 }
 
-/// Zerlegt `bsdtar -tf` (ein Pfad pro Zeile) in Pfade ohne Verzeichnisse.
+/// Splits `bsdtar -tf` output (one path per line) into paths without directories.
 pub fn archive_files(listing: &str) -> Vec<String> {
     listing
         .lines()
@@ -104,7 +104,7 @@ pub fn check_archive(pkg: &Path) -> (Check, Vec<String>) {
     }
     if have_tool("pacman") {
         let info = run("pacman", &["-Qip", &file]);
-        // Auch eine Warnung zaehlt: sie weist auf ein unlesbares Feld hin.
+        // A warning counts too: it points to an unreadable field.
         if !info.ok || info.stderr.to_lowercase().contains("warning") {
             problems.push(format!("pacman -Qip: {}", info.stderr.trim()));
             notes.push(Note::new(
@@ -214,8 +214,8 @@ pub fn check_dependencies(pkg: &Path, own_name: &str) -> (Check, Vec<String>) {
     )
 }
 
-/// Pruefung 3. `depends` sind die `depend =`-Eintraege des Pakets,
-/// `staging` der Inhalt, aus dem das Paket gebaut wurde.
+/// Check 3. `depends` are the package's `depend =` entries,
+/// `staging` is the content the package was built from.
 pub fn check_elf(staging: &Path, depends: &[String], repo: &dyn Repo) -> Check {
     let files = super::deps::walk_files(staging);
     let shipped = super::deps::shipped_libs(&files);
@@ -237,12 +237,12 @@ pub fn check_elf(staging: &Path, depends: &[String], repo: &dyn Repo) -> Check {
             if shipped.contains(&soname) {
                 continue;
             }
-            // Eintrag `libfoo.so=N-64` in den Abhaengigkeiten?
+            // Is there a `libfoo.so=N-64` entry in the dependencies?
             let by_spec = soname_spec(&soname, found.wide).is_some_and(|s| covered.contains(&s));
             if by_spec {
                 continue;
             }
-            // Sonst: liefert eine eingetragene Abhaengigkeit die Datei?
+            // Otherwise: does a declared dependency provide the file?
             let owners = repo.file_owners(&soname_path_regex(&soname, found.wide));
             let by_package = owners.iter().any(|o| {
                 let name = o.rsplit('/').next().unwrap_or(o);
@@ -329,7 +329,7 @@ mod tests {
     }
 
     #[test]
-    fn listen_zerlegung() {
+    fn listing_is_split() {
         let files = archive_files("a/\n.PKGINFO\nusr/bin/x\nusr/bin/has space\n");
         assert_eq!(files, [".PKGINFO", "usr/bin/x", "usr/bin/has space"]);
         assert_eq!(print_names("kt\ncowsay\n"), ["kt", "cowsay"]);
@@ -337,10 +337,10 @@ mod tests {
     }
 
     #[test]
-    fn elf_pruefung_findet_fehlende_abhaengigkeit() {
+    fn elf_check_finds_missing_dependency() {
         let dir = std::env::temp_dir().join(format!("pkgconv-vfy-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("usr/bin")).unwrap();
-        // Ein echtes dynamisches Programm als Prueflinge.
+        // A real dynamic program as the test subject.
         let Some(real) = ["/usr/bin/true", "/bin/true"]
             .iter()
             .find(|p| std::path::Path::new(p).exists())
@@ -352,11 +352,11 @@ mod tests {
         if sonames.names.is_empty() {
             return;
         }
-        // Niemand liefert die Bibliothek -> Warnung mit dem Namen.
+        // Nobody provides the library -> warning with the name.
         let none = check_elf(&dir, &[], &Fake::default());
         assert_eq!(none.status, Status::Warn, "{none:?}");
         assert!(none.detail.contains(&sonames.names[0]));
-        // Mit Eigentuemer in den Abhaengigkeiten -> in Ordnung.
+        // With the owner in the dependencies -> OK.
         let mut owned = Fake::default();
         for name in &sonames.names {
             owned.0.insert(
@@ -370,10 +370,10 @@ mod tests {
     }
 
     #[test]
-    fn archiv_pruefung_lehnt_kaputte_datei_ab() {
+    fn archive_check_rejects_corrupt_file() {
         let path =
             std::env::temp_dir().join(format!("pkgconv-bad-{}.pkg.tar.zst", std::process::id()));
-        std::fs::write(&path, "kein archiv").unwrap();
+        std::fs::write(&path, "not an archive").unwrap();
         let (check, _) = check_archive(&path);
         assert_eq!(check.status, Status::Fail);
         let _ = std::fs::remove_file(path);
@@ -381,14 +381,14 @@ mod tests {
 }
 
 #[cfg(test)]
-mod echte_pruefung {
+mod real_check {
     use super::*;
     use crate::core::deps::SystemRepo;
 
-    /// Gegenprobe mit dem echten pacman/pkgfile: ein Programm, dessen Bibliothek
-    /// niemand eintraegt, muss auffallen; mit der richtigen Abhaengigkeit nicht.
+    /// Cross-check with the real pacman/pkgfile: a program whose library
+    /// nobody declares must be flagged; with the right dependency it must not.
     #[test]
-    fn programm_ohne_eingetragene_bibliothek_faellt_auf() {
+    fn program_without_declared_library_is_flagged() {
         if !have_tool("pkgfile") || !have_tool("pacman") || !Path::new("/usr/bin/ls").exists() {
             return;
         }
@@ -397,7 +397,7 @@ mod echte_pruefung {
         std::fs::copy("/usr/bin/ls", dir.join("usr/bin/lsx")).unwrap();
         let needed = elf::needed(&dir.join("usr/bin/lsx")).unwrap();
         let repo = SystemRepo::default();
-        // `ls` braucht libcap und libc. libc ist Basis; libcap ist nicht eingetragen.
+        // `ls` needs libcap and libc. libc is base; libcap is not declared.
         let without = check_elf(&dir, &[], &repo);
         let with_cap = check_elf(&dir, &["libcap".to_string()], &repo);
         if needed.names.iter().any(|n| n.starts_with("libcap.so")) {

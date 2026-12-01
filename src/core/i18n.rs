@@ -1,5 +1,5 @@
-//! Uebersetzungen (DE/EN/FR/ES/TR/PT). Die Tabellen liegen als JSON unter
-//! `assets/lang/` und werden eingebettet.
+//! Translations (DE/EN/FR/ES/TR/PT). The tables are stored as JSON under
+//! `assets/lang/` and are embedded into the binary.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -33,7 +33,7 @@ impl Lang {
         Lang::ALL.into_iter().find(|l| code.starts_with(l.code()))
     }
 
-    /// Systemsprache aus `LC_ALL`, `LC_MESSAGES`, `LANG`; sonst Englisch.
+    /// System language from `LC_ALL`, `LC_MESSAGES`, `LANG`; otherwise English.
     pub fn detect() -> Lang {
         for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
             if let Ok(value) = std::env::var(key) {
@@ -70,7 +70,7 @@ fn tables() -> &'static HashMap<&'static str, Table> {
     })
 }
 
-/// Text zu `key`; fehlt er, gilt Deutsch, danach der Schluessel selbst.
+/// Text for `key`; if missing, German is used, then the key itself.
 pub fn t(lang: Lang, key: &str) -> String {
     let all = tables();
     all.get(lang.code())
@@ -80,9 +80,9 @@ pub fn t(lang: Lang, key: &str) -> String {
         .unwrap_or_else(|| key.to_string())
 }
 
-/// Setzt `%1`, `%2`, ... ein (Qt-Schreibweise der Vorlage). Ein Durchlauf von
-/// links nach rechts: `%10` wird als Zahl 10 gelesen und nie als `%1` + `0`;
-/// ein unbekannter Platzhalter bleibt unveraendert stehen.
+/// Substitutes `%1`, `%2`, ... (Qt notation of the template). Single pass from
+/// left to right: `%10` is read as the number 10 and never as `%1` + `0`;
+/// an unknown placeholder is left unchanged.
 pub fn fmt(template: &str, args: &[&str]) -> String {
     let mut out = String::with_capacity(template.len());
     let mut chars = template.chars().peekable();
@@ -113,26 +113,26 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn alle_sprachen_haben_dieselben_schluessel() {
+    fn all_languages_have_the_same_keys() {
         let all = tables();
         let de: BTreeSet<_> = all["de"].keys().cloned().collect();
-        assert!(de.len() > 80, "de hat nur {} Schluessel", de.len());
+        assert!(de.len() > 80, "de has only {} keys", de.len());
         for lang in Lang::ALL {
             let keys: BTreeSet<_> = all[lang.code()].keys().cloned().collect();
-            assert_eq!(keys, de, "Schluessel von {} weichen von de ab", lang.code());
+            assert_eq!(keys, de, "keys of {} differ from de", lang.code());
         }
     }
 
     #[test]
-    fn keine_leeren_texte_und_platzhalter_stimmen() {
+    fn no_empty_texts_and_placeholders_match() {
         let all = tables();
         for lang in Lang::ALL {
             for (key, value) in &all[lang.code()] {
-                assert!(!value.trim().is_empty(), "{}:{key} ist leer", lang.code());
+                assert!(!value.trim().is_empty(), "{}:{key} is empty", lang.code());
             }
         }
-        // Jeder Platzhalter `%N` und jeder Zeilenumbruch der deutschen Vorlage muss
-        // in jeder Sprache vorkommen, sonst fehlt zur Laufzeit ein Wert.
+        // Every placeholder `%N` and every line break of the German template must
+        // appear in every language, otherwise a value is missing at runtime.
         let placeholders = |text: &str| -> Vec<String> {
             let mut found: Vec<String> = text
                 .match_indices('%')
@@ -153,22 +153,22 @@ mod tests {
                 assert_eq!(
                     placeholders(de),
                     placeholders(text),
-                    "{}:{key} Platzhalter",
+                    "{}:{key} placeholders",
                     lang.code()
                 );
                 assert_eq!(
                     de.matches('\n').count(),
                     text.matches('\n').count(),
-                    "{}:{key} Zeilenumbrueche",
+                    "{}:{key} line breaks",
                     lang.code()
                 );
             }
         }
     }
 
-    /// Typische Fehlerquelle der Vorlage: tuerkische Sonderzeichen als ASCII.
+    /// Typical source of errors in the template: Turkish special characters as ASCII.
     #[test]
-    fn tuerkisch_hat_sonderzeichen() {
+    fn turkish_has_special_characters() {
         let title = t(Lang::Tr, "title");
         assert!(
             title.chars().any(|c| "çğıöşüÇĞİÖŞÜ".contains(c)),
@@ -177,17 +177,17 @@ mod tests {
     }
 
     #[test]
-    fn theme_schalter_zeigt_das_ziel() {
-        // Die Taste beschriftet das Ziel-Theme; `themeLight` muss "hell" heissen.
+    fn theme_toggle_shows_the_target() {
+        // The button labels the target theme; `themeLight` must read "hell".
         assert!(t(Lang::De, "themeLight").to_lowercase().contains("hell"));
         assert!(t(Lang::De, "themeDark").to_lowercase().contains("dunkel"));
         assert!(t(Lang::En, "themeLight").to_lowercase().contains("light"));
     }
 
     #[test]
-    fn fallback_und_formatierung() {
-        assert_eq!(t(Lang::En, "gibt-es-nicht"), "gibt-es-nicht");
-        assert_eq!(fmt("%1 von %2 (%10)", &["a", "b"]), "a von b (%10)");
+    fn fallback_and_formatting() {
+        assert_eq!(t(Lang::En, "does-not-exist"), "does-not-exist");
+        assert_eq!(fmt("%1 of %2 (%10)", &["a", "b"]), "a of b (%10)");
         assert_eq!(fmt("100%", &["a"]), "100%");
         assert_eq!(fmt("%2%1", &["a", "b"]), "ba");
         assert_eq!(Lang::from_code("de_DE.UTF-8"), Some(Lang::De));

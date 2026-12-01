@@ -1,11 +1,11 @@
-//! Installieren und Entfernen ueber `pkexec` (Polkit). Das Programm selbst
-//! sieht nie ein Passwort: die Abfrage uebernimmt der Polkit-Dialog des
-//! Desktops. Ohne `pkexec` bleibt nur der Hinweis auf den manuellen Befehl.
+//! Installing and removing via `pkexec` (Polkit). The program itself
+//! never sees a password: the prompt is handled by the desktop's Polkit
+//! dialog. Without `pkexec` only a hint about the manual command remains.
 
 use super::util::{have_tool, run};
 use std::path::Path;
 
-/// Ergebnis eines Aufrufs: Ok = Ausgabe, Err = Meldung.
+/// Result of a call: Ok = output, Err = message.
 pub type Outcome = Result<String, String>;
 
 fn privileged(args: &[&str]) -> Outcome {
@@ -18,7 +18,7 @@ fn privileged(args: &[&str]) -> Outcome {
     if out.ok {
         Ok(out.stdout)
     } else {
-        // 126/127: Dialog abgebrochen bzw. nicht autorisiert.
+        // 126/127: dialog cancelled or not authorized.
         let text = format!("{}{}", out.stderr, out.stdout);
         Err(text.trim().to_string())
     }
@@ -45,12 +45,12 @@ pub fn install_repo_packages(names: &[String]) -> Outcome {
     privileged(&args)
 }
 
-/// Ist das Paket gerade installiert? (`pacman -Q` braucht kein Root.)
+/// Is the package currently installed? (`pacman -Q` needs no root.)
 pub fn is_installed(name: &str) -> bool {
     have_tool("pacman") && run("pacman", &["-Q", name]).ok
 }
 
-/// Oeffnet einen Ordner im Dateimanager des Desktops.
+/// Opens a folder in the desktop's file manager.
 pub fn open_folder(dir: &Path) {
     if have_tool("xdg-open") {
         let _ = std::process::Command::new("xdg-open")
@@ -67,7 +67,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ungueltiger_name_wird_nie_an_pacman_gereicht() {
+    fn invalid_name_is_never_passed_to_pacman() {
         assert!(uninstall("--help").is_err());
         assert!(uninstall("a b").is_err());
         assert!(uninstall("").is_err());
@@ -75,7 +75,7 @@ mod tests {
     }
 
     #[test]
-    fn nicht_installiertes_paket() {
-        assert!(!is_installed("dieses-paket-gibt-es-nicht-xyz"));
+    fn package_not_installed() {
+        assert!(!is_installed("this-package-does-not-exist-xyz"));
     }
 }

@@ -1,4 +1,4 @@
-//! Kleine Hilfsfunktionen: Prozesse, Pipes, Namen, Verzeichnisbaeume.
+//! Small helper functions: processes, pipes, names, directory trees.
 
 use std::fs;
 use std::io::Read;
@@ -6,7 +6,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// Ergebnis eines externen Prozesses.
+/// Result of an external process.
 pub struct Out {
     pub ok: bool,
     pub code: i32,
@@ -14,17 +14,17 @@ pub struct Out {
     pub stderr: String,
 }
 
-/// Startet ein Programm ohne Shell. Pfade mit Leerzeichen, Anfuehrungszeichen
-/// oder Doppelpunkten sind dadurch unkritisch (die Qt-Fassung baute
-/// `bash -c "... '%1' ..."`-Zeilen, die bei einem `'` im Pfad brachen).
+/// Starts a program without a shell. Paths with spaces, quotes or colons
+/// are therefore harmless (the Qt version built
+/// `bash -c "... '%1' ..."` lines, which broke on a `'` in the path).
 pub fn run(program: &str, args: &[&str]) -> Out {
     run_in(program, args, None)
 }
 
 pub fn run_in(program: &str, args: &[&str], dir: Option<&Path>) -> Out {
     let mut cmd = Command::new(program);
-    // Feste Locale: die Ausgaben werden ausgewertet (pacman, rpm) und
-    // duerfen nicht von der Sprache des Anwenders abhaengen.
+    // Fixed locale: the output is parsed (pacman, rpm) and must not
+    // depend on the user's language.
     cmd.args(args)
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
@@ -49,8 +49,8 @@ pub fn run_in(program: &str, args: &[&str], dir: Option<&Path>) -> Out {
     }
 }
 
-/// `producer | consumer` ohne Shell. Gibt die Fehlerausgabe beider Seiten
-/// zurueck, wenn eine davon scheitert.
+/// `producer | consumer` without a shell. Returns the error output of both
+/// sides if either of them fails.
 pub fn pipe(
     producer: (&str, &[&str]),
     consumer: (&str, &[&str]),
@@ -97,7 +97,7 @@ pub fn pipe(
     Ok(())
 }
 
-/// Steht `name` im `PATH`?
+/// Is `name` in the `PATH`?
 pub fn have_tool(name: &str) -> bool {
     std::env::var_os("PATH")
         .map(|paths| {
@@ -112,9 +112,9 @@ pub fn have_tool(name: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Ein Paketname darf nur Buchstaben, Ziffern, `-`, `_`, `+` und `.` enthalten
-/// und nie mit `-` beginnen. (Aus git2pkg uebernommen: alles andere wird
-/// verworfen, bevor es an pacman geht.)
+/// A package name may contain only letters, digits, `-`, `_`, `+` and `.`
+/// and must never start with `-`. (Taken from git2pkg: everything else is
+/// rejected before it reaches pacman.)
 pub fn valid_package_name(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('-')
@@ -123,8 +123,8 @@ pub fn valid_package_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "-_+.@".contains(c))
 }
 
-/// Metadatenzeile ohne Zeichen, die eine Shell, ein Heredoc oder eine
-/// `.PKGINFO`-Zeile stoeren wuerden. (Idee aus git2pkg `metadata_line`.)
+/// Metadata line without characters that would disturb a shell, a heredoc or a
+/// `.PKGINFO` line. (Idea from git2pkg `metadata_line`.)
 pub fn metadata_line(value: &str) -> String {
     value
         .chars()
@@ -142,14 +142,14 @@ pub fn metadata_line(value: &str) -> String {
         .join(" ")
 }
 
-/// Wert fuer ein PKGBUILD in einfachen Anfuehrungszeichen.
+/// Value for a PKGBUILD in single quotes.
 pub fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
 
-/// Fuehrt `action` aus, waehrend `dir` fuer den Besitzer beschreibbar ist, und
-/// stellt danach den alten Modus wieder her. Pakete bringen Verzeichnisse mit
-/// Modus 0555 mit; deren Modus muss im fertigen Paket erhalten bleiben.
+/// Runs `action` while `dir` is writable for the owner, and afterwards
+/// restores the old mode. Packages ship directories with mode 0555; that
+/// mode must be preserved in the finished package.
 pub fn with_writable<T>(dir: &Path, action: impl FnOnce() -> T) -> T {
     let old = fs::metadata(dir).map(|m| m.permissions().mode()).ok();
     if let Some(mode) = old {
@@ -162,9 +162,9 @@ pub fn with_writable<T>(dir: &Path, action: impl FnOnce() -> T) -> T {
     result
 }
 
-/// Macht einen ganzen Baum fuer den Besitzer les-/schreibbar, damit er sich
-/// loeschen laesst (Pakete bringen gern Verzeichnisse mit Modus 0555 mit).
-/// Symlinks werden nicht verfolgt.
+/// Makes a whole tree readable/writable for the owner so that it can be
+/// deleted (packages often ship directories with mode 0555).
+/// Symlinks are not followed.
 pub fn make_writable(path: &Path) {
     let Ok(meta) = fs::symlink_metadata(path) else {
         return;
@@ -183,7 +183,7 @@ pub fn make_writable(path: &Path) {
     }
 }
 
-/// Loescht einen Baum, auch wenn er schreibgeschuetzte Teile enthaelt.
+/// Deletes a tree, even if it contains write-protected parts.
 pub fn remove_tree(path: &Path) {
     if fs::symlink_metadata(path).is_err() {
         return;
@@ -192,7 +192,7 @@ pub fn remove_tree(path: &Path) {
     let _ = fs::remove_dir_all(path);
 }
 
-/// Ein eindeutiges Arbeitsverzeichnis unter `~/.cache/pkg_convert/`.
+/// A unique working directory under `~/.cache/pkg_convert/`.
 pub fn work_dir(tag: &str) -> Result<PathBuf, String> {
     let base = cache_dir();
     let stamp = std::time::SystemTime::now()
@@ -224,7 +224,7 @@ pub fn home_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// Freier Platz in Bytes fuer das Dateisystem von `path` (`df`).
+/// Free space in bytes for the file system of `path` (`df`).
 pub fn free_bytes(path: &Path) -> Option<u64> {
     let target = path.to_string_lossy().into_owned();
     let out = run("df", &["-B1", "--output=avail", &target]);
@@ -239,7 +239,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn paketnamen_werden_geprueft() {
+    fn package_names_are_validated() {
         assert!(valid_package_name("lib32-foo_bar+1.0"));
         assert!(!valid_package_name("-rf"));
         assert!(!valid_package_name("a b"));
@@ -248,24 +248,24 @@ mod tests {
     }
 
     #[test]
-    fn metadaten_zeile_ist_einzeilig_und_ohne_shell_zeichen() {
+    fn metadata_line_is_single_line_and_without_shell_characters() {
         assert_eq!(metadata_line("a 'b'\n \"c\" `d` $e \\f"), "a b c d e f");
     }
 
     #[test]
-    fn shell_quote_maskiert_einfache_anfuehrungszeichen() {
+    fn shell_quote_escapes_single_quotes() {
         assert_eq!(shell_quote("it's"), "'it'\\''s'");
     }
 
     #[test]
-    fn pipe_meldet_fehler_beider_seiten() {
+    fn pipe_reports_errors_of_both_sides() {
         assert!(pipe(("echo", &["x"]), ("cat", &[]), None).is_ok());
         assert!(pipe(("false", &[]), ("cat", &[]), None).is_err());
         assert!(pipe(("echo", &["x"]), ("false", &[]), None).is_err());
     }
 
     #[test]
-    fn with_writable_stellt_den_modus_wieder_her() {
+    fn with_writable_restores_the_mode() {
         let dir = std::env::temp_dir().join(format!("pkgconv-ww-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
@@ -277,7 +277,7 @@ mod tests {
     }
 
     #[test]
-    fn schreibgeschuetzter_baum_laesst_sich_loeschen() {
+    fn write_protected_tree_can_be_deleted() {
         let dir = std::env::temp_dir().join(format!("pkgconv-rm-{}", std::process::id()));
         let sub = dir.join("a/b");
         fs::create_dir_all(&sub).unwrap();

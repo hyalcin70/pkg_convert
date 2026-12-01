@@ -1,14 +1,14 @@
-//! Entpacken von `.deb` und `.rpm` in ein Staging-Verzeichnis.
+//! Unpacking `.deb` and `.rpm` into a staging directory.
 //!
-//! Alle Aufrufe laufen ohne Shell: ein Dateiname mit `'` oder `;` bricht
-//! nichts mehr. Der `ar`-Container wird in Rust gelesen, so dass weder
-//! `ar` noch `binutils` noetig sind.
+//! All invocations run without a shell: a file name containing `'` or `;` no longer breaks
+//! anything. The `ar` container is read in Rust, so neither
+//! `ar` nor `binutils` is needed.
 
 use super::util::{pipe, run};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Ein Mitglied eines `ar`-Archivs (`.deb`).
+/// A member of an `ar` archive (`.deb`).
 #[derive(Debug, PartialEq, Eq)]
 pub struct ArMember {
     pub name: String,
@@ -16,7 +16,7 @@ pub struct ArMember {
     pub size: usize,
 }
 
-/// Liest die Mitgliederliste eines `ar`-Archivs aus dem Speicher.
+/// Reads the member list of an `ar` archive from memory.
 pub fn ar_members(data: &[u8]) -> Result<Vec<ArMember>, String> {
     if data.len() < 8 || &data[..8] != b"!<arch>\n" {
         return Err("not an ar archive".to_string());
@@ -46,8 +46,8 @@ pub fn ar_members(data: &[u8]) -> Result<Vec<ArMember>, String> {
     Ok(members)
 }
 
-/// Nur die Metadaten eines `.deb` (`control`-Text), ohne die Nutzdaten zu
-/// entpacken. Die Vorschau nach dem Auswaehlen einer Datei braucht nur das.
+/// Only the metadata of a `.deb` (`control` text), without unpacking the
+/// payload. The preview after selecting a file needs only that.
 pub fn read_deb_control(deb: &Path, work: &Path) -> Result<String, String> {
     let data = fs::read(deb).map_err(|e| format!("{}: {e}", deb.display()))?;
     let members = ar_members(&data)?;
@@ -64,7 +64,7 @@ pub fn read_deb_control(deb: &Path, work: &Path) -> Result<String, String> {
     fs::read_to_string(dir.join("control")).map_err(|e| format!("control: {e}"))
 }
 
-/// Zeilen der `conffiles`-Datei: je ein absoluter Pfad.
+/// Lines of the `conffiles` file: one absolute path each.
 pub fn parse_conffiles(text: &str) -> Vec<String> {
     text.lines()
         .map(|l| l.trim().trim_start_matches('/'))
@@ -74,11 +74,11 @@ pub fn parse_conffiles(text: &str) -> Vec<String> {
 }
 
 pub struct Unpacked {
-    /// Inhalt des Pakets (`data.tar.*` bzw. cpio-Nutzlast).
+    /// Contents of the package (`data.tar.*` or cpio payload).
     pub staging: PathBuf,
-    /// Nur bei `.deb`: Text der `control`-Datei.
+    /// `.deb` only: text of the `control` file.
     pub control: Option<String>,
-    /// Konfigurationsdateien des Fremdpakets (deb `conffiles`), ohne fuehrenden `/`.
+    /// Configuration files of the foreign package (deb `conffiles`), without leading `/`.
     pub conffiles: Vec<String>,
 }
 
@@ -96,8 +96,8 @@ fn tar_extract(archive: &Path, dest: &Path) -> Result<(), String> {
     }
 }
 
-/// Entpackt ein `.deb`: `control.tar.*` wird gelesen, `data.tar.*` nach
-/// `staging` extrahiert.
+/// Unpacks a `.deb`: `control.tar.*` is read, `data.tar.*` is extracted to
+/// `staging`.
 pub fn unpack_deb(deb: &Path, work: &Path, staging: &Path) -> Result<Unpacked, String> {
     let data = fs::read(deb).map_err(|e| format!("{}: {e}", deb.display()))?;
     let members = ar_members(&data)?;
@@ -142,8 +142,8 @@ pub fn unpack_deb(deb: &Path, work: &Path, staging: &Path) -> Result<Unpacked, S
     })
 }
 
-/// Entpackt ein `.rpm` ueber `rpm2cpio` und `cpio`. `bsdtar` liest nicht jede
-/// RPM-Kompression, `rpm2cpio` schon.
+/// Unpacks a `.rpm` via `rpm2cpio` and `cpio`. `bsdtar` does not read every
+/// RPM compression, `rpm2cpio` does.
 pub fn unpack_rpm(rpm: &Path, staging: &Path) -> Result<Unpacked, String> {
     fs::create_dir_all(staging).map_err(|e| e.to_string())?;
     let file = rpm.to_string_lossy().into_owned();
@@ -159,13 +159,13 @@ pub fn unpack_rpm(rpm: &Path, staging: &Path) -> Result<Unpacked, String> {
     })
 }
 
-/// Hilfen fuer Tests in anderen Modulen.
+/// Helpers for tests in other modules.
 #[cfg(test)]
 pub mod tests_support {
     use std::path::Path;
     use std::process::Command;
 
-    /// Schreibt ein winziges, gueltiges `.deb`. `false`, wenn `ar`/`tar` fehlen.
+    /// Writes a tiny, valid `.deb`. `false` if `ar`/`tar` are missing.
     pub fn write_mini_deb(target: &Path) -> bool {
         let dir = target.with_extension("build");
         let _ = std::fs::remove_dir_all(&dir);
@@ -253,7 +253,7 @@ mod tests {
     }
 
     #[test]
-    fn ar_mitglieder_mit_ungerader_laenge() {
+    fn ar_members_with_odd_length() {
         let data = ar(&[
             ("debian-binary", b"2.0\n"),
             ("control.tar.xz", b"abc"),
@@ -273,7 +273,7 @@ mod tests {
     }
 
     #[test]
-    fn conffiles_werden_relativ() {
+    fn conffiles_become_relative() {
         assert_eq!(
             parse_conffiles("/etc/a.conf\n\n /etc/b/c.conf \n"),
             ["etc/a.conf", "etc/b/c.conf"]
@@ -281,7 +281,7 @@ mod tests {
     }
 
     #[test]
-    fn kein_ar_wird_abgelehnt() {
+    fn non_ar_input_is_rejected() {
         assert!(ar_members(b"hello world").is_err());
         let mut data = ar(&[("a", b"abcdef")]);
         data.truncate(data.len() - 3);

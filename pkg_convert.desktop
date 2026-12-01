@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Paket Converter
+Name=Package Converter
 GenericName=Debian/RPM to Arch converter
 Comment=Converts .deb/.rpm packages into installable Arch Linux packages
 Exec=pkg_convert

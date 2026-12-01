@@ -39,7 +39,7 @@
  "info": "Info",
  "infoDesc": "Converts .deb and .rpm into installable Arch Linux packages.",
  "infoLicense": "License: %1",
- "infoTitle": "About Paket Converter",
+ "infoTitle": "About Package Converter",
  "infoVersion": "Version %1",
  "install": "Install package",
  "installMissing": "Install missing (sudo)",

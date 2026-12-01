@@ -1,4 +1,4 @@
-//! Paket-Metadaten aus `.deb` (control) und `.rpm` (rpm -qp).
+//! Package metadata from `.deb` (control) and `.rpm` (rpm -qp).
 
 use super::util::{metadata_line, run};
 use std::collections::BTreeMap;
@@ -39,16 +39,15 @@ pub struct Meta {
     pub summary: String,
     pub url: String,
     pub license: String,
-    /// Roh-Abhaengigkeiten: deb `Pre-Depends` + `Depends` (komma-getrennt),
-    /// rpm `--requires` (eine pro Zeile).
+    /// Raw dependencies: deb `Pre-Depends` + `Depends` (comma-separated),
+    /// rpm `--requires` (one per line).
     pub depends_raw: String,
 }
 
-/// Zerlegt eine Debian-`control`-Datei. Fortsetzungszeilen (beginnen mit
-/// Leerzeichen oder Tab) gehoeren zum vorigen Feld. Die Qt-Fassung hat jede
-/// Zeile mit `:` als eigenes Feld gelesen, auch Fortsetzungszeilen der
-/// Beschreibung - ein Text wie `  Note: foo` hat dann ein Feld `Note`
-/// erzeugt.
+/// Parses a Debian `control` file. Continuation lines (starting with a
+/// space or tab) belong to the previous field. The Qt version read every
+/// line containing `:` as its own field, including continuation lines of the
+/// description - a text like `  Note: foo` then produced a field `Note`.
 pub fn parse_control(text: &str) -> BTreeMap<String, String> {
     let mut fields: BTreeMap<String, String> = BTreeMap::new();
     let mut current: Option<String> = None;
@@ -97,7 +96,7 @@ pub fn from_control(text: &str) -> Meta {
     }
 }
 
-/// rpm schreibt `(none)` fuer fehlende Felder.
+/// rpm writes `(none)` for missing fields.
 fn rpm_value(value: &str) -> String {
     let value = value.trim();
     if value == "(none)" {
@@ -121,8 +120,8 @@ pub fn from_rpm_query(query: &str, requires: &str) -> Meta {
     let version = if epoch.is_empty() || epoch == "0" {
         version
     } else {
-        // Die Epoche faellt weg (pacman-Epoche waere `N:`), deshalb in die
-        // Version einbauen, damit zwei Epochen unterscheidbar bleiben.
+        // The epoch is dropped (a pacman epoch would be `N:`), so fold it into
+        // the version to keep two epochs distinguishable.
         format!("{version}.e{epoch}")
     };
     Meta {
@@ -137,9 +136,8 @@ pub fn from_rpm_query(query: &str, requires: &str) -> Meta {
     }
 }
 
-/// Fragt die Metadaten einer `.rpm` ab. Mit eigener, leerer `--dbpath`, damit
-/// weder die System-Datenbank noch deren Sperrdatei (`.rpm.lock`) gebraucht
-/// wird.
+/// Queries the metadata of an `.rpm`. Uses its own empty `--dbpath` so that
+/// neither the system database nor its lock file (`.rpm.lock`) is needed.
 pub fn read_rpm(path: &Path, scratch: &Path) -> Result<Meta, String> {
     let db = scratch.join("rpmdb");
     let _ = std::fs::create_dir_all(&db);
@@ -163,7 +161,7 @@ pub fn read_rpm(path: &Path, scratch: &Path) -> Result<Meta, String> {
     Ok(from_rpm_query(&query.stdout, &requires.stdout))
 }
 
-/// Paketname fuer pacman: Kleinbuchstaben, nur `[a-z0-9@._+-]`.
+/// Package name for pacman: lowercase, only `[a-z0-9@._+-]`.
 pub fn sanitize_name(name: &str) -> String {
     let mut s: String = name
         .to_lowercase()
@@ -187,12 +185,12 @@ pub fn sanitize_name(name: &str) -> String {
     }
 }
 
-/// Version fuer pacman (`pkgver` darf weder `-` noch `:` enthalten).
+/// Version for pacman (`pkgver` may contain neither `-` nor `:`).
 ///
-/// Die Debian-Tilde (`1.0~rc1`, sortiert *unter* `1.0`) faellt weg, damit
-/// `1.0rc1` entsteht: pacman ordnet Buchstabenfolgen direkt hinter einer Zahl
-/// als Vorabversion ein (`vercmp 1.0rc1 1.0` ergibt -1). Die Qt-Fassung hat die
-/// Tilde zu `_` gemacht, und `1.0_rc1` sortiert *ueber* `1.0`.
+/// The Debian tilde (`1.0~rc1`, sorts *below* `1.0`) is dropped so that
+/// `1.0rc1` results: pacman treats letter sequences directly after a number
+/// as a pre-release (`vercmp 1.0rc1 1.0` yields -1). The Qt version turned the
+/// tilde into `_`, and `1.0_rc1` sorts *above* `1.0`.
 pub fn sanitize_version(version: &str) -> String {
     let mut s = version.trim().to_string();
     if let Some((epoch, rest)) = s.split_once(':') {
@@ -219,7 +217,7 @@ pub fn sanitize_version(version: &str) -> String {
     }
 }
 
-/// `pkgrel`: fuehrende Ziffern der Release (`3.fc43` -> `3`), sonst `1`.
+/// `pkgrel`: leading digits of the release (`3.fc43` -> `3`), otherwise `1`.
 pub fn sanitize_release(release: &str) -> String {
     let digits: String = release
         .trim()
@@ -233,7 +231,7 @@ pub fn sanitize_release(release: &str) -> String {
     }
 }
 
-/// Architektur auf Arch-Namen abbilden.
+/// Maps an architecture to the Arch name.
 pub fn map_arch(arch: &str) -> String {
     match arch.trim() {
         "amd64" | "x86_64" | "x86-64" => "x86_64",
@@ -247,7 +245,7 @@ pub fn map_arch(arch: &str) -> String {
     .to_string()
 }
 
-/// Einzeilige, bereinigte Beschreibung (max. 200 Zeichen).
+/// Single-line, sanitized description (max. 200 characters).
 pub fn description(meta: &Meta) -> String {
     let text = if meta.summary.trim().is_empty() {
         "converted package"
@@ -264,16 +262,16 @@ pub fn description(meta: &Meta) -> String {
 mod tests {
     use super::*;
 
-    const CONTROL: &str = "Package: example-app\nVersion: 1:2.0~rc1-3\nArchitecture: amd64\nDepends: libc6 (>= 2.34), libfoo1 | libbar1\nPre-Depends: dpkg (>= 1.0)\nHomepage: https://example.invalid\nDescription: Kurzbeschreibung\n Note: das ist eine Fortsetzungszeile\n .\n Noch eine\n";
+    const CONTROL: &str = "Package: example-app\nVersion: 1:2.0~rc1-3\nArchitecture: amd64\nDepends: libc6 (>= 2.34), libfoo1 | libbar1\nPre-Depends: dpkg (>= 1.0)\nHomepage: https://example.invalid\nDescription: Short description\n Note: this is a continuation line\n .\n Another one\n";
 
     #[test]
-    fn control_fortsetzungszeilen_bilden_kein_eigenes_feld() {
+    fn control_continuation_lines_do_not_form_their_own_field() {
         let fields = parse_control(CONTROL);
         assert!(!fields.contains_key("Note"));
-        assert!(fields["Description"].contains("Fortsetzungszeile"));
+        assert!(fields["Description"].contains("continuation line"));
         let meta = from_control(CONTROL);
         assert_eq!(meta.package, "example-app");
-        assert_eq!(meta.summary, "Kurzbeschreibung");
+        assert_eq!(meta.summary, "Short description");
         assert_eq!(
             meta.depends_raw,
             "dpkg (>= 1.0), libc6 (>= 2.34), libfoo1 | libbar1"
@@ -281,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn rpm_none_wird_zu_leer() {
+    fn rpm_none_becomes_empty() {
         let meta = from_rpm_query(
             "foo\n1.2\n3.fc43\nx86_64\nSummary\n(none)\nMIT\n(none)\n",
             "libc.so.6()(64bit)\n",
@@ -293,7 +291,7 @@ mod tests {
     }
 
     #[test]
-    fn namen_und_versionen() {
+    fn names_and_versions() {
         assert_eq!(sanitize_name("Foo_Bar  Baz!"), "foo_bar-baz");
         assert_eq!(sanitize_name("---"), "converted");
         assert_eq!(sanitize_version("1:2.0-3"), "2.0_3");
@@ -305,8 +303,8 @@ mod tests {
     }
 
     #[test]
-    fn tilde_version_sortiert_unter_der_endversion() {
-        // Gemessen mit pacman: das ist der Grund fuer die Regel oben.
+    fn tilde_version_sorts_below_the_final_version() {
+        // Measured with pacman: this is the reason for the rule above.
         let vercmp = |a: &str, b: &str| {
             let out = run("vercmp", &[a, b]);
             out.stdout.trim().parse::<i32>().ok()
@@ -325,7 +323,7 @@ mod tests {
     }
 
     #[test]
-    fn architekturen() {
+    fn architectures() {
         assert_eq!(map_arch("amd64"), "x86_64");
         assert_eq!(map_arch("all"), "any");
         assert_eq!(map_arch("noarch"), "any");
@@ -333,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn format_aus_dateiname() {
+    fn format_from_file_name() {
         assert_eq!(Format::from_path(Path::new("/a/B.DEB")), Some(Format::Deb));
         assert_eq!(Format::from_path(Path::new("x.rpm")), Some(Format::Rpm));
         assert_eq!(Format::from_path(Path::new("x.tar")), None);

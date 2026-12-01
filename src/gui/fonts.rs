@@ -1,10 +1,10 @@
-//! Eingebettete Schriftarten mit vollständiger Abdeckung für
-//! Deutsch, Englisch, Französisch, Spanisch, Türkisch und Portugiesisch.
+//! Embedded fonts with full coverage for
+//! German, English, French, Spanish, Turkish and Portuguese.
 //!
-//! Noto Sans und Noto Sans Mono enthalten alle türkischen Sonderzeichen
-//! (İ, ı, ğ, Ğ, ş, Ş, ç, ö, ü) sowie die spanischen und französischen
-//! Akzente. Das Einbetten macht die Darstellung unabhängig von den auf dem
-//! System installierten Fonts.
+//! Noto Sans and Noto Sans Mono contain all Turkish special characters
+//! (İ, ı, ğ, Ğ, ş, Ş, ç, ö, ü) as well as the Spanish and French
+//! accents. Embedding makes the rendering independent of the fonts
+//! installed on the system.
 
 use eframe::egui::{self, FontData, FontDefinitions, FontFamily};
 use std::sync::Arc;
@@ -45,7 +45,7 @@ pub fn install(ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn fonts_sind_eingebettet() {
+    fn fonts_are_embedded() {
         assert!(include_bytes!("../../assets/NotoSans-Regular.ttf").len() > 100_000);
         assert!(include_bytes!("../../assets/NotoSansMono-Regular.ttf").len() > 100_000);
     }

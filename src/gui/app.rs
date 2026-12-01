@@ -1,7 +1,7 @@
-//! egui-Oberflaeche im Aufbau und in den Farben der Qt-Fassung: Karten mit
-//! runden Ecken, blaue Hauptknoepfe, "ghost"-Knoepfe mit Rand, Abschnittstitel
-//! in Indigo. Jede langsame Arbeit (Datei lesen, Umwandeln, Installieren) laeuft
-//! in einem Thread und meldet sich ueber einen Kanal; der UI-Thread blockiert nie.
+//! egui UI with the layout and colors of the Qt version: cards with
+//! rounded corners, blue primary buttons, outlined "ghost" buttons, section titles
+//! in indigo. All slow work (reading files, converting, installing) runs
+//! in a thread and reports back over a channel; the UI thread never blocks.
 
 use crate::core::convert::{self, Converted, Output, Preview, Request};
 use crate::core::deps::{SystemRepo, Tables};
@@ -13,13 +13,13 @@ use eframe::egui::{self, Color32, CornerRadius, Margin, RichText, Stroke, Vec2};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
-/// Hoechstbreite des Logos (Original: 360 px).
+/// Maximum width of the logo (original: 360 px).
 const LOGO_MAX_WIDTH: f32 = 360.0;
 
-/// Hoechstbreite des "Made for Linux"-Abzeichens.
+/// Maximum width of the "Made for Linux" badge.
 const BADGE_MAX_WIDTH: f32 = 200.0;
 
-/// Farben aus dem Stylesheet der Qt-Fassung (`applyTheme`).
+/// Colors from the stylesheet of the Qt version (`applyTheme`).
 #[derive(Clone, Copy)]
 struct Palette {
     bg: Color32,
@@ -151,7 +151,7 @@ enum Msg {
     ToolsInstalled(system::Outcome),
 }
 
-/// Rueckfragen des Originals (`QMessageBox`), in der Reihenfolge ihres Auftretens.
+/// Confirmation prompts of the original (`QMessageBox`), in the order they appear.
 #[derive(Clone, PartialEq, Eq)]
 enum Dialog {
     Missing,
@@ -357,7 +357,7 @@ impl App {
                 }
             }
             Msg::Preview(path, result) => {
-                // Eine spaetere Auswahl ueberholt eine langsame Vorschau.
+                // A later selection supersedes a slow preview.
                 if self.file.as_deref() == Some(path.as_path()) {
                     self.preview = Some(result);
                 }
@@ -423,7 +423,7 @@ impl App {
             self.set_status(Tone::Bad, text);
             return;
         }
-        // pkexec meldet "abgebrochen" mit leerer Ausgabe oder Exit 126/127.
+        // pkexec reports "cancelled" with empty output or exit 126/127.
         let key = if error.trim().is_empty() || error.contains("dismissed") {
             aborted
         } else {
@@ -437,7 +437,7 @@ impl App {
         self.set_status(Tone::Bad, text);
     }
 
-    /// Pruefmeldung in der Sprache der Oberflaeche; ohne Schluessel die Rohausgabe.
+    /// Check message in the UI language; without a key, the raw output.
     fn check_text(&self, check: &crate::core::verify::Check) -> String {
         if check.notes.is_empty() {
             return check.detail.clone();
@@ -453,7 +453,7 @@ impl App {
         parts.join("; ")
     }
 
-    /// Fuellt die Abhaengigkeitsanzeige aus dem Ergebnis einer Umwandlung.
+    /// Fills the dependency display from the result of a conversion.
     fn report(&mut self, done: &Converted) {
         let mut lines: Vec<(Tone, String)> = Vec::new();
         if !done.depends.is_empty() {
@@ -609,7 +609,7 @@ impl App {
                 ui.label(sub(pal, self.tr("subtitle")));
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                // Taste zeigt das Ziel-Theme (Original: 110 px, ghost).
+                // The button shows the target theme (original: 110 px, ghost).
                 let label = if self.dark {
                     self.tr("themeLight")
                 } else {
@@ -642,7 +642,7 @@ impl App {
         });
     }
 
-    /// Schmales Band: Eingabeformate -> Arch-Paket, gezeichnet mit dem Painter.
+    /// Narrow band: input formats -> Arch package, drawn with the painter.
     fn ui_flow_banner(&self, ui: &mut egui::Ui, pal: &Palette) {
         let width = ui.available_width();
         let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 44.0), egui::Sense::hover());
@@ -685,7 +685,7 @@ impl App {
             hex(0x1793d1),
             white,
         );
-        // Pfeil von den Formaten zum Ziel.
+        // Arrow from the formats to the target.
         let from = egui::pos2(rpm.right() + 14.0, mid.y);
         let to = egui::pos2(arch.left() - 14.0, mid.y);
         let stroke = Stroke::new(3.0_f32, hex(0xff8c00));
@@ -709,7 +709,7 @@ impl App {
                     .margin(Margin::symmetric(8, 12))
                     .font(egui::TextStyle::Monospace);
                 let response = ui.add(field);
-                // Mittelklick fuegt die Maus-Markierung (PRIMARY) ein, wie unter Linux ueblich.
+                // Middle click pastes the mouse selection (PRIMARY), as is usual on Linux.
                 if response.hovered()
                     && ui.input(|i| i.pointer.button_clicked(egui::PointerButton::Middle))
                 {
@@ -726,7 +726,7 @@ impl App {
                         egui::StrokeKind::Outside,
                     );
                 }
-                // Ein eingetippter oder eingefuegter Pfad gilt mit Enter.
+                // A typed or pasted path is accepted with Enter.
                 if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     submitted = Some(PathBuf::from(self.file_text.trim()));
                 }
@@ -871,7 +871,7 @@ impl App {
         });
     }
 
-    /// Zeigt ein Meldungsfenster und liefert den Index des gedrueckten Knopfes.
+    /// Shows a message dialog and returns the index of the pressed button.
     fn dialog_window(
         ctx: &egui::Context,
         pal: &Palette,
@@ -904,7 +904,7 @@ impl App {
         clicked
     }
 
-    /// Info-Fenster: Signatur, Version, Lizenz.
+    /// Info window: signature, version, license.
     fn ui_info(&mut self, ctx: &egui::Context, pal: &Palette) {
         if !self.show_info {
             return;
@@ -1162,7 +1162,7 @@ impl eframe::App for App {
                                 .color(tone_color(&pal, *tone)),
                         );
                     }
-                    // Wie im Original: mittig, hoechstens 360 px breit.
+                    // As in the original: centered, at most 360 px wide.
                     ui.vertical_centered(|ui| {
                         ui.add(
                             egui::Image::new(egui::include_image!(
@@ -1183,7 +1183,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nur_deb_und_rpm_werden_angenommen() {
+    fn only_deb_and_rpm_are_accepted() {
         assert!(has_package_extension(Path::new("/x/a.deb")));
         assert!(has_package_extension(Path::new("/x/a.RPM")));
         assert!(!has_package_extension(Path::new("/x/a.zip")));
@@ -1191,7 +1191,7 @@ mod tests {
     }
 
     #[test]
-    fn farben_stimmen_mit_dem_original_ueberein() {
+    fn colors_match_the_original() {
         let light = Palette::new(false);
         assert_eq!(light.bg, Color32::from_rgb(0xf5, 0xf6, 0xfa));
         assert_eq!(light.primary, Color32::from_rgb(0x3b, 0x82, 0xf6));

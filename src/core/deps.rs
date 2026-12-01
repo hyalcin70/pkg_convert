@@ -1,15 +1,15 @@
-//! Abhaengigkeiten: aus den ELF-Dateien (DT_NEEDED) und aus den Metadaten
-//! des Fremdpakets auf Arch-Abhaengigkeiten abbilden.
+//! Dependencies: map the ELF files (DT_NEEDED) and the metadata
+//! of the foreign package to Arch dependencies.
 //!
 //! Regeln:
-//! * Eine Soname wird zuerst als `libfoo.so=N-64` gegen die `provides` der
-//!   Sync-Datenbanken geprueft (so schreibt makepkg seine Abhaengigkeiten).
-//!   Das Paket traegt dann die Soname als `depend`, nicht einen Paketnamen:
-//!   pacman prueft die ABI, und eine Umbenennung des Pakets schadet nicht.
-//! * Ohne passenden `provides` entscheidet der exakte Dateipfad
-//!   (`/usr/lib/<soname>`) per `pkgfile`; dann steht der Paketname im `depend`.
-//! * Was sich nicht aufloesen laesst, steht nur im Bericht, **nie** im
-//!   `.PKGINFO`: pacman wuerde die Installation sonst verweigern.
+//! * A soname is first checked as `libfoo.so=N-64` against the `provides` of the
+//!   sync databases (this is how makepkg writes its dependencies).
+//!   The package then carries the soname as `depend`, not a package name:
+//!   pacman checks the ABI, and a rename of the package does no harm.
+//! * Without a matching `provides`, the exact file path decides
+//!   (`/usr/lib/<soname>`) via `pkgfile`; then the package name goes into `depend`.
+//! * Whatever cannot be resolved appears only in the report, **never** in the
+//!   `.PKGINFO`: pacman would otherwise refuse the installation.
 
 use super::elf;
 use super::meta::{Format, Meta};
@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
-/// Namenstabellen (`assets/dep_names.json`).
+/// Name tables (`assets/dep_names.json`).
 #[derive(Debug, Default, Deserialize)]
 pub struct Tables {
     #[serde(default)]
@@ -28,7 +28,7 @@ pub struct Tables {
     pub deb: BTreeMap<String, String>,
     #[serde(default)]
     pub rpm: BTreeMap<String, String>,
-    /// Fremde Pakete ohne Arch-Gegenstueck (werden still ignoriert).
+    /// Foreign packages without an Arch counterpart (silently ignored).
     #[serde(default)]
     pub no_equivalent: Vec<String>,
 }
@@ -47,17 +47,17 @@ impl Tables {
     }
 }
 
-/// Fragen an die Paketdatenbanken. Als Trait, damit die Logik ohne System
-/// testbar ist.
+/// Queries against the package databases. A trait so that the logic is
+/// testable without a system.
 pub trait Repo {
-    /// Name des Pakets, das `target` (Paketname oder `provides`) liefert.
+    /// Name of the package that provides `target` (package name or `provides`).
     fn provider(&self, target: &str) -> Option<String>;
-    /// Pakete (`repo/name`), die genau diese Datei enthalten (Regex auf den Pfad).
+    /// Packages (`repo/name`) that contain exactly this file (regex on the path).
     fn file_owners(&self, path_regex: &str) -> Vec<String>;
     fn is_installed(&self, name: &str) -> bool;
 }
 
-/// Echte Abfragen ueber `pacman` und `pkgfile` (mit Zwischenspeicher).
+/// Real queries via `pacman` and `pkgfile` (with a cache).
 #[derive(Default)]
 pub struct SystemRepo {
     providers: RefCell<HashMap<String, Option<String>>>,
@@ -122,9 +122,9 @@ impl Repo for SystemRepo {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Dep {
-    /// Eintrag fuer `depend =` im `.PKGINFO`.
+    /// Entry for `depend =` in the `.PKGINFO`.
     pub spec: String,
-    /// Paket, das ihn erfuellt (zur Anzeige und fuer `--asdeps`).
+    /// Package that satisfies it (for display and for `--asdeps`).
     pub package: String,
 }
 
@@ -141,21 +141,21 @@ impl Dep {
 #[derive(Debug, Default)]
 pub struct Resolution {
     pub depends: Vec<Dep>,
-    /// Sonamen, die kein Repo-Paket liefert (exakte Version fehlt).
+    /// Sonames that no repo package provides (exact version missing).
     pub unresolved_libs: Vec<String>,
-    /// Fremde Paketnamen ohne Arch-Gegenstueck, die keine Bibliothek sind.
+    /// Foreign package names without an Arch counterpart that are not a library.
     pub extra_packages: Vec<String>,
 }
 
-/// Basispakete, die jede Arch-Installation hat und die nie in `depends` stehen.
+/// Base packages that every Arch installation has and that never appear in `depends`.
 const BASE_PACKAGES: [&str; 2] = ["glibc", "gcc-libs"];
 
 fn is_base(package: &str) -> bool {
     BASE_PACKAGES.contains(&package)
 }
 
-/// `libfoo.so.1` -> `libfoo.so=1-64`. Ohne Versionssuffix gibt es keinen
-/// `provides`-Eintrag (`None`).
+/// `libfoo.so.1` -> `libfoo.so=1-64`. Without a version suffix there is no
+/// `provides` entry (`None`).
 pub fn soname_spec(soname: &str, wide: bool) -> Option<String> {
     let (base, version) = soname.split_once(".so.")?;
     if base.is_empty() || version.is_empty() {
@@ -167,8 +167,8 @@ pub fn soname_spec(soname: &str, wide: bool) -> Option<String> {
     ))
 }
 
-/// Regex fuer pkgfile: genau diese Datei im Standard-Bibliotheksordner.
-/// `lib32`-Pakete gehoeren nur zu 32-Bit-Binaries.
+/// Regex for pkgfile: exactly this file in the standard library directory.
+/// `lib32` packages belong only to 32-bit binaries.
 pub fn soname_path_regex(soname: &str, wide: bool) -> String {
     let mut escaped = String::new();
     for c in soname.chars() {
@@ -182,7 +182,7 @@ pub fn soname_path_regex(soname: &str, wide: bool) -> String {
     format!("^/usr/{}/{escaped}$", if wide { "lib" } else { "lib32" })
 }
 
-/// Vergleichszahl: wie gut passt ein Paketname zu einer Soname?
+/// Score: how well does a package name match a soname?
 fn name_score(package: &str, soname: &str) -> i32 {
     fn norm(text: &str) -> String {
         let mut s = text.to_string();
@@ -241,8 +241,8 @@ fn repo_rank(repo: &str) -> i32 {
     }
 }
 
-/// Waehlt aus `repo/name`-Zeilen den besten Eigentuemer. Gleichstand:
-/// bereits installiertes Paket, dann Repo-Rang, dann Name.
+/// Picks the best owner from `repo/name` lines. Tie-break:
+/// already installed package, then repo rank, then name.
 fn best_owner(owners: &[String], soname: &str, repo: &dyn Repo) -> Option<String> {
     owners
         .iter()
@@ -271,12 +271,12 @@ fn best_owner(owners: &[String], soname: &str, repo: &dyn Repo) -> Option<String
         .map(|(_, name)| name)
 }
 
-/// Eine Soname ist in keinem Repository zu finden.
+/// A soname cannot be found in any repository.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unresolved;
 
-/// Eine Soname aufloesen. `Ok(None)` = Basispaket (ignorieren),
-/// `Err(Unresolved)` = nicht aufloesbar.
+/// Resolve a soname. `Ok(None)` = base package (ignore),
+/// `Err(Unresolved)` = not resolvable.
 pub fn resolve_soname(
     soname: &str,
     wide: bool,
@@ -288,7 +288,7 @@ pub fn resolve_soname(
     let owner = best_owner(&owners, soname, repo);
 
     if let Some(spec) = spec.filter(|_| provided.is_some()) {
-        // `provides` stimmt: die Soname ist der Eintrag, das Paket nur Anzeige.
+        // `provides` matches: the soname is the entry, the package is display only.
         let package = owner.or(provided).unwrap_or_default();
         if is_base(&package) {
             return Ok(None);
@@ -305,7 +305,7 @@ pub fn resolve_soname(
     }
 }
 
-/// Alle echten Dateien (und Symlinks) unterhalb von `root`.
+/// All real files (and symlinks) below `root`.
 pub fn walk_files(root: &Path) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![root.to_path_buf()];
@@ -329,8 +329,8 @@ pub fn walk_files(root: &Path) -> Vec<std::path::PathBuf> {
     out
 }
 
-/// Namen der mitgelieferten Bibliotheken (`*.so*`); sie sind keine externe
-/// Abhaengigkeit.
+/// Names of the bundled libraries (`*.so*`); they are not an external
+/// dependency.
 pub fn shipped_libs(files: &[std::path::PathBuf]) -> BTreeSet<String> {
     files
         .iter()
@@ -339,8 +339,8 @@ pub fn shipped_libs(files: &[std::path::PathBuf]) -> BTreeSet<String> {
         .collect()
 }
 
-/// Fremde Abhaengigkeiten aus den Metadaten in Einzelnamen zerlegen.
-/// Rueckgabe: (Sonamen, Paketnamen).
+/// Split foreign dependencies from the metadata into individual names.
+/// Returns: (sonames, package names).
 pub fn split_foreign(raw: &str, format: Format) -> (Vec<String>, Vec<String>) {
     let items: Vec<&str> = match format {
         Format::Deb => raw.split(',').collect(),
@@ -361,11 +361,11 @@ pub fn split_foreign(raw: &str, format: Format) -> (Vec<String>, Vec<String>) {
         {
             continue;
         }
-        // RPM-Boolesche Ausdruecke `(a or b)` und Debian-Alternativen `a | b`.
+        // RPM boolean expressions `(a or b)` and Debian alternatives `a | b`.
         let inner = item.trim_start_matches('(').trim_end_matches(')');
         for alternative in inner.split(" or ").flat_map(|a| a.split('|')) {
             let mut alt = alternative.trim();
-            // Erst Version/Architektur-Klammern abschneiden, dann den ersten Token.
+            // First strip version/architecture parentheses, then take the first token.
             if let Some(i) = alt.find(['<', '>', '=', '!', '[', '(']) {
                 alt = alt[..i].trim();
             }
@@ -388,7 +388,7 @@ pub fn split_foreign(raw: &str, format: Format) -> (Vec<String>, Vec<String>) {
     (sonames, names)
 }
 
-/// Gesamtanalyse.
+/// Overall analysis.
 pub fn analyse(
     staging: &Path,
     meta: &Meta,
@@ -409,7 +409,7 @@ pub fn analyse(
         }
     };
 
-    // 1. ELF-Dateien lesen (Symlinks nicht doppelt zaehlen).
+    // 1. Read ELF files (do not count symlinks twice).
     let mut needed: BTreeMap<(String, bool), ()> = BTreeMap::new();
     for path in &files {
         let is_link = std::fs::symlink_metadata(path)
@@ -437,8 +437,8 @@ pub fn analyse(
         }
     }
 
-    // 2. Metadaten: Bibliotheken, die erst zur Laufzeit per dlopen geladen
-    //    werden, stehen nicht in DT_NEEDED, wohl aber in den Abhaengigkeiten.
+    // 2. Metadata: libraries that are only loaded at runtime via dlopen
+    //    do not appear in DT_NEEDED, but do appear in the dependencies.
     let (foreign_sonames, foreign_names) = split_foreign(&meta.depends_raw, format);
     for raw in foreign_sonames {
         // `libfoo.so.1()(64bit)` -> `libfoo.so.1`
@@ -478,8 +478,8 @@ pub fn analyse(
             }
             continue;
         }
-        // Bibliothekspakete deckt der ELF-Scan ab; alles andere ist ein
-        // Zusatzpaket (`*-data`, Schriften, ...), das der Anwender kennen muss.
+        // Library packages are covered by the ELF scan; everything else is an
+        // extra package (`*-data`, fonts, ...) that the user needs to know about.
         if !name.starts_with("lib") {
             extra.insert(name);
         }
@@ -531,7 +531,7 @@ mod tests {
     }
 
     #[test]
-    fn pfad_regex_ist_exakt_und_maskiert() {
+    fn path_regex_is_exact_and_escaped() {
         assert_eq!(
             soname_path_regex("libstdc++.so.6", true),
             "^/usr/lib/libstdc\\+\\+\\.so\\.6$"
@@ -540,7 +540,7 @@ mod tests {
     }
 
     #[test]
-    fn provides_gewinnt_und_traegt_die_soname() {
+    fn provides_wins_and_carries_the_soname() {
         let mut repo = Fake::default();
         repo.provides
             .insert("libz.so=1-64".into(), "zlib-ng-compat".into());
@@ -550,12 +550,12 @@ mod tests {
         );
         let dep = resolve_soname("libz.so.1", true, &repo).unwrap().unwrap();
         assert_eq!(dep.spec, "libz.so=1-64");
-        // Name passt zu beiden gleich gut; Repo-Rang entscheidet (core vor extra).
+        // Both names match equally well; repo rank decides (core before extra).
         assert_eq!(dep.package, "zlib");
     }
 
     #[test]
-    fn installiertes_paket_gewinnt_bei_gleichem_rang() {
+    fn installed_package_wins_on_equal_rank() {
         let mut repo = Fake::default();
         repo.installed.push("zlib-ng-compat".into());
         repo.provides
@@ -565,15 +565,15 @@ mod tests {
             vec!["extra/zlib".into(), "extra/zlib-ng-compat".into()],
         );
         let dep = resolve_soname("libz.so.1", true, &repo).unwrap().unwrap();
-        // `zlib` und `libz` zaehlen beim Namensabgleich nicht als gleich (Score 0
-        // fuer beide), also entscheidet das installierte Paket.
+        // `zlib` and `libz` do not count as equal in name matching (score 0
+        // for both), so the installed package decides.
         assert_eq!(dep.package, "zlib-ng-compat");
-        // Der Eintrag selbst ist unabhaengig davon die Soname.
+        // The entry itself is the soname regardless.
         assert_eq!(dep.spec, "libz.so=1-64");
     }
 
     #[test]
-    fn ohne_provides_faellt_auf_den_paketnamen_zurueck() {
+    fn without_provides_falls_back_to_package_name() {
         let mut repo = Fake::default();
         repo.owners.insert(
             soname_path_regex("libfoo.so.2", true),
@@ -584,13 +584,13 @@ mod tests {
     }
 
     #[test]
-    fn unbekannte_soname_ist_nicht_aufloesbar() {
+    fn unknown_soname_is_unresolvable() {
         let repo = Fake::default();
         assert!(resolve_soname("librecode.so.0", true, &repo).is_err());
     }
 
     #[test]
-    fn basispakete_werden_ausgelassen() {
+    fn base_packages_are_skipped() {
         let mut repo = Fake::default();
         repo.provides.insert("libc.so=6-64".into(), "glibc".into());
         repo.owners.insert(
@@ -601,7 +601,7 @@ mod tests {
     }
 
     #[test]
-    fn lib32_pakete_sind_fuer_64_bit_falsch() {
+    fn lib32_packages_are_wrong_for_64_bit() {
         let mut repo = Fake::default();
         repo.owners.insert(
             soname_path_regex("libfoo.so.1", true),
@@ -611,7 +611,7 @@ mod tests {
     }
 
     #[test]
-    fn metadaten_zerlegung_deb_und_rpm() {
+    fn metadata_splitting_deb_and_rpm() {
         let (so, names) = split_foreign(
             "libc6 (>= 2.34), libfoo1 | libbar1, debian-data:all (= 1.0)",
             Format::Deb,
@@ -627,7 +627,7 @@ mod tests {
     }
 
     #[test]
-    fn zusatzpakete_und_tabellen() {
+    fn extra_packages_and_tables() {
         let dir = std::env::temp_dir().join(format!("pkgconv-deps-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let meta = Meta {
@@ -650,7 +650,7 @@ mod tests {
     }
 
     #[test]
-    fn mitgelieferte_bibliothek_ist_keine_abhaengigkeit() {
+    fn bundled_library_is_not_a_dependency() {
         let files = vec![std::path::PathBuf::from("/x/opt/app/lib/libown.so.3")];
         assert!(shipped_libs(&files).contains("libown.so.3"));
     }

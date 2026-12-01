@@ -1,7 +1,7 @@
-//! Minimaler ELF-Leser: liest die `DT_NEEDED`-Eintraege (Soname-Abhaengigkeiten)
-//! direkt aus der Datei. Die Qt-Fassung startete dafuer pro Datei
-//! `file` + `readelf` ueber `find | xargs | grep | cut` und scheiterte an
-//! Dateinamen mit Doppelpunkt oder Leerzeichen.
+//! Minimal ELF reader: reads the `DT_NEEDED` entries (soname dependencies)
+//! directly from the file. The Qt version used to spawn, per file,
+//! `file` + `readelf` via `find | xargs | grep | cut` and failed on
+//! file names containing a colon or spaces.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -16,7 +16,7 @@ const DT_STRSZ: u64 = 10;
 const MAX_DYNAMIC: u64 = 4 * 1024 * 1024;
 const MAX_STRTAB: u64 = 16 * 1024 * 1024;
 
-/// Beginnt die Datei mit `\x7fELF`?
+/// Does the file begin with `\x7fELF`?
 pub fn is_elf(path: &Path) -> bool {
     let Ok(mut file) = File::open(path) else {
         return false;
@@ -55,7 +55,7 @@ impl Reader {
             u64::from_be_bytes(v)
         }
     }
-    /// Wort in Zeigergroesse (32 oder 64 Bit).
+    /// Word of pointer size (32 or 64 bit).
     fn word(&self, b: &[u8]) -> u64 {
         if self.wide {
             self.u64(b)
@@ -79,16 +79,16 @@ fn read_at(file: &mut File, offset: u64, len: usize) -> Option<Vec<u8>> {
     Some(buffer)
 }
 
-/// Ergebnis von [`needed`].
+/// Result of [`needed`].
 #[derive(Debug, PartialEq, Eq)]
 pub struct Needed {
-    /// 64-Bit-ELF (`ELFCLASS64`)?
+    /// 64-bit ELF (`ELFCLASS64`)?
     pub wide: bool,
     pub names: Vec<String>,
 }
 
-/// Alle `DT_NEEDED`-Sonamen einer ELF-Datei; `None`, wenn die Datei kein
-/// lesbares ELF ist (statisch gelinkt liefert eine leere Namensliste).
+/// All `DT_NEEDED` sonames of an ELF file; `None` if the file is not a
+/// readable ELF (a statically linked file yields an empty name list).
 pub fn needed(path: &Path) -> Option<Needed> {
     let mut file = File::open(path).ok()?;
     let ident = read_at(&mut file, 0, 16)?;
@@ -170,7 +170,7 @@ pub fn needed(path: &Path) -> Option<Needed> {
     }
     let strtab_vaddr = strtab?;
     let size = strsz?.min(MAX_STRTAB);
-    // Die virtuelle Adresse der String-Tabelle liegt in einem PT_LOAD-Segment.
+    // The virtual address of the string table lies in a PT_LOAD segment.
     let load = segments.iter().find(|s| {
         s.kind == PT_LOAD && strtab_vaddr >= s.vaddr && strtab_vaddr < s.vaddr + s.filesz
     })?;
@@ -220,7 +220,7 @@ mod tests {
     }
 
     #[test]
-    fn needed_stimmt_mit_readelf_ueberein() {
+    fn needed_matches_readelf() {
         for candidate in ["/usr/bin/bash", "/usr/bin/pacman", "/usr/lib/libz.so.1"] {
             if !PathBuf::from(candidate).exists() {
                 continue;
@@ -233,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn kein_elf_liefert_none() {
+    fn non_elf_returns_none() {
         let path = std::env::temp_dir().join(format!("pkgconv-noelf-{}", std::process::id()));
         std::fs::write(&path, "#!/bin/sh\necho hi\n").unwrap();
         assert!(!is_elf(&path));

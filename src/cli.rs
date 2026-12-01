@@ -1,4 +1,4 @@
-//! Kommandozeile: `pkg_convert [--with-sources] [--no-verify] [-o DIR] DATEI...`
+//! Command line: `pkg_convert [--with-sources] [--no-verify] [-o DIR] FILE...`
 
 use crate::core::convert::{self, Output, Request};
 use crate::core::deps::{SystemRepo, Tables};
@@ -142,7 +142,7 @@ mod tests {
     }
 
     #[test]
-    fn argumente() {
+    fn parses_arguments() {
         let a = parse(&v(&["-o", "/tmp/x", "--with-sources", "a.deb", "b.rpm"])).unwrap();
         assert_eq!(a.out, Some(PathBuf::from("/tmp/x")));
         assert!(a.with_sources);
