@@ -34,3 +34,7 @@ Needs: `libarchive` (`bsdtar`), `pacman`, `pkgfile` (database: `sudo pkgfile -u`
 
     cargo build --release
     cargo test
+
+## License
+
+Copyright (C) 2026 Hakan Yalçın. License: GNU GPLv3, see `LICENSE`.
