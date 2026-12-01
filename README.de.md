@@ -36,7 +36,7 @@ Benötigt: `libarchive` (`bsdtar`), `pacman`, `pkgfile` (Datenbank: `sudo pkgfil
 
 ## Bauen
 
-Benötigt `git` und die Rust-Werkzeugkette (1.89 oder neuer: `sudo pacman -S rust` oder `rustup`).
+Benötigt `git` und die Rust-Werkzeugkette (1.89 oder neuer: `sudo pacman -S rust` oder `rustup`, danach `rustup default stable`).
 
     git clone https://github.com/hyalcin70/pkg_convert
     cd pkg_convert

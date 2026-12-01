@@ -36,7 +36,7 @@ Gerekenler: `libarchive` (`bsdtar`), `pacman`, `pkgfile` (veritabanı:
 
 ## Derleme
 
-`git` ve Rust araç zinciri gerekir (1.89 veya daha yeni: `sudo pacman -S rust` ya da `rustup`).
+`git` ve Rust araç zinciri gerekir (1.89 veya daha yeni: `sudo pacman -S rust` ya da `rustup`, ardından `rustup default stable`).
 
     git clone https://github.com/hyalcin70/pkg_convert
     cd pkg_convert

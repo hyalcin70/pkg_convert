@@ -35,7 +35,7 @@ Requer: `libarchive` (`bsdtar`), `pacman`, `pkgfile` (banco de dados:
 
 ## Compilação
 
-Requer `git` e a cadeia de ferramentas do Rust (1.89 ou posterior: `sudo pacman -S rust`, ou `rustup`).
+Requer `git` e a cadeia de ferramentas do Rust (1.89 ou posterior: `sudo pacman -S rust`, ou `rustup` e depois `rustup default stable`).
 
     git clone https://github.com/hyalcin70/pkg_convert
     cd pkg_convert
